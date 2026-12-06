@@ -25,6 +25,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .protocol import f118_packets, f124_packets
 from .protocol.f124_packets import (
+    PACKET_ID_LAP_DATA,
+    PACKET_ID_PARTICIPANTS,
     PACKET_ID_CAR_TELEMETRY,
     PACKET_ID_CAR_STATUS,
     HEADER_SIZE,
@@ -77,6 +79,16 @@ def save_persisted_config():
 load_persisted_config()
 
 
+def _format_gap(ms: int, pos: int) -> str:
+    if pos == 1:
+        return "LEADER"
+    ms = max(0, int(ms))
+    if ms >= 60_000:
+        mins, rem = divmod(ms, 60_000)
+        return f"+{mins}:{rem / 1000:06.3f}"
+    return f"+{ms / 1000:.3f}"
+
+
 class TelemetryState:
     """Thread-safe state repository holding current telemetry values."""
     def __init__(self):
@@ -86,6 +98,8 @@ class TelemetryState:
         self.drs_allowed: int = 0
         self.ers_store_energy: float = 4_000_000.0
         self.ers_deploy_mode: int = 0
+        self.participants: Dict[int, Dict[str, Any]] = {}
+        self.drivers: list[Dict[str, Any]] = []
         
         # Latest unified telemetry payload
         self.latest_frame: Optional[Dict[str, Any]] = None
@@ -96,8 +110,38 @@ class TelemetryState:
         self.ers_store_energy = ers_energy
         self.ers_deploy_mode = ers_mode
 
+    def update_participants(self, participants):
+        self.participants = {
+            p.car_index: {"name": p.name, "teamColor": p.team_color, "raceNumber": p.race_number}
+            for p in participants
+        }
+
+    def update_lap_data(self, cars, player_index: int):
+        active = sorted((c for c in cars if c.car_position > 0), key=lambda c: c.car_position)
+        if not active:
+            return
+        p_pos = next((i for i, c in enumerate(active) if c.car_index == player_index), None)
+        if p_pos is None:
+            pair = active[:2]
+        elif p_pos == 0:
+            pair = active[:2]
+        else:
+            pair = [active[p_pos - 1], active[p_pos]]
+
+        rows = []
+        for c in pair:
+            info = self.participants.get(c.car_index, {})
+            rows.append({
+                "pos": f"P{c.car_position}",
+                "name": info.get("name") or f"CAR {info.get('raceNumber', c.car_index + 1)}",
+                "teamColor": info.get("teamColor") or "#FFFFFF",
+                "gap": _format_gap(c.delta_front_ms, c.car_position),
+                "isPlayer": c.car_index == player_index,
+            })
+        self.drivers = rows
+
     def build_frame(self, telem_data, session_time: float) -> Dict[str, Any]:
-        return {
+        frame = {
             "time": session_time,
             "speed": telem_data.speed,
             "throttle": round(telem_data.throttle, 3),
@@ -114,6 +158,9 @@ class TelemetryState:
             "tyresSurfaceTemperature": list(telem_data.tyres_surface_temperature),
             "sendTimestampMs": time.perf_counter() * 1000.0,
         }
+        if self.drivers:
+            frame["drivers"] = self.drivers
+        return frame
 
 
 class F1DatagramProtocol(asyncio.DatagramProtocol):
@@ -153,7 +200,13 @@ class F1DatagramProtocol(asyncio.DatagramProtocol):
 
         decoder = f118_packets if packet_format == 2018 else f124_packets
         try:
-            if packet_id == PACKET_ID_CAR_STATUS:
+            if packet_id == PACKET_ID_PARTICIPANTS and packet_format == 2024:
+                _, _, participants = f124_packets.unpack_participants(data)
+                self.state.update_participants(participants)
+            elif packet_id == PACKET_ID_LAP_DATA and packet_format == 2024:
+                header, lap_cars = f124_packets.unpack_lap_data(data)
+                self.state.update_lap_data(lap_cars, header.player_car_index)
+            elif packet_id == PACKET_ID_CAR_STATUS:
                 _, status = decoder.unpack_player_status(data)
                 self.state.update_status(
                     max_rpm=status.max_rpm,

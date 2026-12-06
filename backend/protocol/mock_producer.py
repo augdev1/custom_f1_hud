@@ -16,11 +16,18 @@ from .f124_packets import (
     PacketHeader,
     PlayerTelemetryData,
     PlayerStatusData,
+    CarLapSummary,
+    ParticipantSummary,
     pack_full_telemetry_packet,
     pack_full_status_packet,
+    pack_lap_data_packet,
+    pack_participants_packet,
+    PACKET_ID_LAP_DATA,
+    PACKET_ID_PARTICIPANTS,
     PACKET_ID_CAR_TELEMETRY,
     PACKET_ID_CAR_STATUS,
     NUM_CARS,
+    TEAM_COLORS,
 )
 
 
@@ -232,6 +239,39 @@ class MockTelemetrySimulator:
 
         return packet_telem_bytes, packet_status_bytes
 
+    def generate_leaderboard_packets(self):
+        """Generates F1 24 Participants (ID 4) and live LapData (ID 2) packets."""
+        grid = [
+            (0, "George Russell", 0, 63),
+            (1, "Carlos Sainz", 1, 55),
+            (2, "Max Verstappen", 2, 1),
+            (3, "Charles Leclerc", 1, 16),
+            (4, "Lando Norris", 8, 4),
+        ]
+        participants = [
+            ParticipantSummary(idx, team, num, name, TEAM_COLORS.get(team, "#FFFFFF"))
+            for idx, name, team, num in grid
+        ]
+        header_part = PacketHeader(2024, 24, 1, 18, 1, PACKET_ID_PARTICIPANTS, 123456789012345678, self.session_time, self.frame_id, self.frame_id, self.player_index, 255)
+        part_bytes = pack_participants_packet(header_part, participants)
+
+        # Gap oscilando suavemente e ultrapassagem simulada entre P3 e P4 durante a volta
+        wave = 0.5 + 0.5 * math.sin(self.session_time * 0.45)
+        player_ahead = (self.session_time % 20.0) > 14.0
+        gap_player = int(85 + wave * 340)
+        gap_rival = int(190 + (1.0 - wave) * 260)
+
+        cars = [
+            CarLapSummary(2, 1, 14, 0, 0, 2),
+            CarLapSummary(3, 2, 14, 1420, 1420, 2),
+            CarLapSummary(self.player_index, 3 if player_ahead else 4, 14, gap_player, 2400, 2),
+            CarLapSummary(1, 4 if player_ahead else 3, 14, gap_rival, 2100, 2),
+            CarLapSummary(4, 5, 14, 610, 3100, 2),
+        ]
+        header_lap = PacketHeader(2024, 24, 1, 18, 1, PACKET_ID_LAP_DATA, 123456789012345678, self.session_time, self.frame_id, self.frame_id, self.player_index, 255)
+        lap_bytes = pack_lap_data_packet(header_lap, cars)
+        return part_bytes, lap_bytes
+
 
 def run_producer(
     host: str = "127.0.0.1",
@@ -258,6 +298,11 @@ def run_producer(
             # Send status every 3rd frame or each frame (20Hz to 60Hz)
             if sent_count % 3 == 0:
                 sock.sendto(status_bytes, (host, port))
+            if sent_count % 6 == 0:
+                part_bytes, lap_bytes = sim.generate_leaderboard_packets()
+                if sent_count % 120 == 0:
+                    sock.sendto(part_bytes, (host, port))
+                sock.sendto(lap_bytes, (host, port))
                 
             sent_count += 1
             elapsed = time.perf_counter() - start_t
@@ -297,6 +342,11 @@ async def run_producer_async(
             transport.sendto(telem_bytes)
             if sent_count % 3 == 0:
                 transport.sendto(status_bytes)
+            if sent_count % 6 == 0:
+                part_bytes, lap_bytes = sim.generate_leaderboard_packets()
+                if sent_count % 120 == 0:
+                    transport.sendto(part_bytes)
+                transport.sendto(lap_bytes)
             sent_count += 1
             
             t1 = time.perf_counter()

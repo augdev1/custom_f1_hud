@@ -14,6 +14,8 @@ HEADER_FORMAT = "<HBBBBBQfIIBB"
 HEADER_SIZE = struct.calcsize(HEADER_FORMAT)  # 29 bytes
 
 # Packet IDs
+PACKET_ID_LAP_DATA = 2
+PACKET_ID_PARTICIPANTS = 4
 PACKET_ID_CAR_TELEMETRY = 6
 PACKET_ID_CAR_STATUS = 7
 
@@ -38,6 +40,29 @@ CAR_TELEMETRY_PACKET_TOTAL_SIZE = HEADER_SIZE + (NUM_CARS * CAR_TELEMETRY_DATA_S
 CAR_STATUS_DATA_FORMAT = "<5B3f2H2BH4B3fB3fB"
 CAR_STATUS_DATA_SIZE = struct.calcsize(CAR_STATUS_DATA_FORMAT)  # 55 bytes
 CAR_STATUS_PACKET_TOTAL_SIZE = HEADER_SIZE + (NUM_CARS * CAR_STATUS_DATA_SIZE)  # 1239 bytes
+
+# Single Car Lap Data (Packet ID 2): 57 bytes
+LAP_DATA_FORMAT = "<2IHBHBHBHB3f15B2HBfB"
+LAP_DATA_SIZE = struct.calcsize(LAP_DATA_FORMAT)  # 57 bytes
+LAP_DATA_PACKET_TOTAL_SIZE = HEADER_SIZE + (NUM_CARS * LAP_DATA_SIZE) + 2  # 1285 bytes
+
+# Single Participant Data (Packet ID 4): 60 bytes
+PARTICIPANT_DATA_FORMAT = "<7B48s2BHB"
+PARTICIPANT_DATA_SIZE = struct.calcsize(PARTICIPANT_DATA_FORMAT)  # 60 bytes
+PARTICIPANTS_PACKET_TOTAL_SIZE = HEADER_SIZE + 1 + (NUM_CARS * PARTICIPANT_DATA_SIZE)  # 1350 bytes
+
+TEAM_COLORS = {
+    0: "#00D2BE",   # Mercedes
+    1: "#E10600",   # Ferrari
+    2: "#3671C6",   # Red Bull Racing
+    3: "#64C4FF",   # Williams
+    4: "#229971",   # Aston Martin
+    5: "#FF87BC",   # Alpine
+    6: "#6692FF",   # RB
+    7: "#B6BABD",   # Haas
+    8: "#FF8000",   # McLaren
+    9: "#52E252",   # Kick Sauber
+}
 
 
 @dataclass(slots=True)
@@ -112,6 +137,25 @@ class PlayerStatusData:
     fuel_in_tank: float               # kg (float)
     fuel_capacity: float              # kg (float)
     fuel_remaining_laps: float        # Laps (float)
+
+
+@dataclass(slots=True)
+class CarLapSummary:
+    car_index: int
+    car_position: int
+    current_lap_num: int
+    delta_front_ms: int
+    delta_leader_ms: int
+    result_status: int
+
+
+@dataclass(slots=True)
+class ParticipantSummary:
+    car_index: int
+    team_id: int
+    race_number: int
+    name: str
+    team_color: str
 
 
 def unpack_player_telemetry(buffer: bytes, player_car_index: Optional[int] = None) -> Tuple[PacketHeader, PlayerTelemetryData]:
@@ -250,4 +294,109 @@ def pack_full_status_packet(header: PacketHeader, cars_status: List[PlayerStatus
             0                                 # networkPaused
         )
         buf.extend(car_bytes)
+    return bytes(buf)
+
+
+def format_driver_name(raw_name: bytes) -> str:
+    """Decodes UTF-8 participant name and extracts uppercase broadcast surname."""
+    text = raw_name.split(b"\x00", 1)[0].decode("utf-8", errors="ignore").strip()
+    if not text:
+        return ""
+    parts = text.split()
+    surname = parts[-1] if len(parts) > 1 and len(parts[-1]) >= 2 else text
+    return surname.upper()[:11]
+
+
+def unpack_lap_data(buffer: bytes) -> Tuple[PacketHeader, List[CarLapSummary]]:
+    """Unpacks Packet ID 2 (LapData) for all 22 cars."""
+    if len(buffer) < HEADER_SIZE + NUM_CARS * LAP_DATA_SIZE:
+        raise ValueError(f"Buffer underflow for LapData: {len(buffer)}")
+    header = PacketHeader.unpack(buffer)
+    if header.packet_id != PACKET_ID_LAP_DATA:
+        raise ValueError(f"Invalid packet_id {header.packet_id}, expected {PACKET_ID_LAP_DATA}")
+
+    cars: List[CarLapSummary] = []
+    for idx in range(NUM_CARS):
+        offset = HEADER_SIZE + idx * LAP_DATA_SIZE
+        raw = struct.unpack_from(LAP_DATA_FORMAT, buffer, offset)
+        delta_front_ms = (raw[7] * 60000) + raw[6]
+        delta_leader_ms = (raw[9] * 60000) + raw[8]
+        cars.append(CarLapSummary(
+            car_index=idx,
+            car_position=raw[13],
+            current_lap_num=raw[14],
+            delta_front_ms=delta_front_ms,
+            delta_leader_ms=delta_leader_ms,
+            result_status=raw[26],
+        ))
+    return header, cars
+
+
+def unpack_participants(buffer: bytes) -> Tuple[PacketHeader, int, List[ParticipantSummary]]:
+    """Unpacks Packet ID 4 (Participants) for active cars."""
+    if len(buffer) < HEADER_SIZE + 1 + NUM_CARS * PARTICIPANT_DATA_SIZE:
+        raise ValueError(f"Buffer underflow for Participants: {len(buffer)}")
+    header = PacketHeader.unpack(buffer)
+    if header.packet_id != PACKET_ID_PARTICIPANTS:
+        raise ValueError(f"Invalid packet_id {header.packet_id}, expected {PACKET_ID_PARTICIPANTS}")
+
+    num_active = min(NUM_CARS, buffer[HEADER_SIZE])
+    participants: List[ParticipantSummary] = []
+    for idx in range(num_active):
+        offset = HEADER_SIZE + 1 + idx * PARTICIPANT_DATA_SIZE
+        raw = struct.unpack_from(PARTICIPANT_DATA_FORMAT, buffer, offset)
+        team_id = raw[3]
+        race_num = raw[5]
+        name = format_driver_name(raw[7]) or f"PILOTO {race_num or idx + 1}"
+        participants.append(ParticipantSummary(
+            car_index=idx,
+            team_id=team_id,
+            race_number=race_num,
+            name=name,
+            team_color=TEAM_COLORS.get(team_id, "#FFFFFF"),
+        ))
+    return header, num_active, participants
+
+
+def pack_lap_data_packet(header: PacketHeader, cars: List[CarLapSummary]) -> bytes:
+    """Assembles a valid 1285-byte F1 24 LapData Packet (ID 2)."""
+    buf = bytearray(header.pack())
+    by_idx = {c.car_index: c for c in cars}
+    for idx in range(NUM_CARS):
+        c = by_idx.get(idx)
+        pos = c.car_position if c else 0
+        lap_num = c.current_lap_num if c else 1
+        df_min, df_ms = divmod(c.delta_front_ms, 60000) if c else (0, 0)
+        dl_min, dl_ms = divmod(c.delta_leader_ms, 60000) if c else (0, 0)
+        res = c.result_status if c else 0
+        buf.extend(struct.pack(
+            LAP_DATA_FORMAT,
+            0, 0, 0, 0, 0, 0,
+            df_ms, df_min, dl_ms, dl_min,
+            0.0, 0.0, 0.0,
+            pos, lap_num, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, res, 0,
+            0, 0, 0, 0.0, 0,
+        ))
+    buf.extend(struct.pack("<BB", 255, 255))
+    return bytes(buf)
+
+
+def pack_participants_packet(header: PacketHeader, participants: List[ParticipantSummary]) -> bytes:
+    """Assembles a valid 1350-byte F1 24 Participants Packet (ID 4)."""
+    buf = bytearray(header.pack())
+    buf.append(min(NUM_CARS, len(participants)))
+    by_idx = {p.car_index: p for p in participants}
+    for idx in range(NUM_CARS):
+        p = by_idx.get(idx)
+        name_bytes = (p.name if p else "").encode("utf-8")[:47].ljust(48, b"\x00")
+        buf.extend(struct.pack(
+            PARTICIPANT_DATA_FORMAT,
+            1, idx, 255,
+            p.team_id if p else 0,
+            0,
+            p.race_number if p else idx + 1,
+            0,
+            name_bytes,
+            1, 1, 0, 1,
+        ))
     return bytes(buf)

@@ -18,7 +18,15 @@ from backend.protocol.f124_packets import (
     CAR_STATUS_DATA_SIZE,
     PACKET_ID_CAR_TELEMETRY,
     PACKET_ID_CAR_STATUS,
+    PACKET_ID_LAP_DATA,
+    PACKET_ID_PARTICIPANTS,
     NUM_CARS,
+    CarLapSummary,
+    ParticipantSummary,
+    unpack_lap_data,
+    unpack_participants,
+    pack_lap_data_packet,
+    pack_participants_packet,
 )
 
 
@@ -195,3 +203,29 @@ def test_buffer_underflow_and_packet_id_validation():
     
     with pytest.raises(ValueError, match="expected 7"):
         unpack_player_status(telem_packet)
+
+
+def test_lap_data_and_participants_unpack():
+    """Tests Packet ID 2 (LapData, 1285B) and Packet ID 4 (Participants, 1350B)."""
+    h_part = PacketHeader(2024, 24, 1, 18, 1, PACKET_ID_PARTICIPANTS, 99, 10.0, 5, 5, 0, 255)
+    plist = [
+        ParticipantSummary(0, 0, 63, "George Russell", "#00D2BE"),
+        ParticipantSummary(1, 1, 55, "Carlos Sainz", "#E10600"),
+    ]
+    p_bytes = pack_participants_packet(h_part, plist)
+    assert len(p_bytes) == 1350
+    _, count, parsed_p = unpack_participants(p_bytes)
+    assert count == 2
+    assert parsed_p[0].name == "RUSSELL" and parsed_p[0].team_color == "#00D2BE"
+    assert parsed_p[1].name == "SAINZ" and parsed_p[1].team_color == "#E10600"
+
+    h_lap = PacketHeader(2024, 24, 1, 18, 1, PACKET_ID_LAP_DATA, 99, 10.5, 6, 6, 0, 255)
+    laps = [
+        CarLapSummary(1, 3, 14, 241, 1500, 2),
+        CarLapSummary(0, 4, 14, 62386, 1886, 2),
+    ]
+    l_bytes = pack_lap_data_packet(h_lap, laps)
+    assert len(l_bytes) == 1285
+    _, parsed_l = unpack_lap_data(l_bytes)
+    assert parsed_l[1].car_position == 3 and parsed_l[1].delta_front_ms == 241
+    assert parsed_l[0].car_position == 4 and parsed_l[0].delta_front_ms == 62386

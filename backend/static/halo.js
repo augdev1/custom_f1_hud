@@ -296,7 +296,12 @@ function drawHUD(f, cfg) {
   // ---------------------------------------------------------------------------
   // 2. ASA ESQUERDA — P3 SAINZ / P4 RUSSELL / BATERIA ERS EM BLOCOS
   // ---------------------------------------------------------------------------
-  function drawDriverRow(posText, teamHex, driverName, gapText, gapColor, frac) {
+  function drawDriverRow(driver, frac) {
+    const posText = driver?.pos || 'P-';
+    const teamHex = driver?.teamColor || '#FFFFFF';
+    const driverName = (driver?.name || '---').slice(0, 11);
+    const gapText = driver?.gap || '';
+    const gapColor = gapText === 'LEADER' ? ersColor : (driver?.isPlayer ? white : ersColor);
     const baseX = 172;
     const rot = chordAngle(baseX, baseX + 145, frac);
 
@@ -306,7 +311,7 @@ function drawHUD(f, cfg) {
 
     // Caixa branca sólida de posição (P3 / P4) padrão F1 TV
     drawRoundRect(ctx, 0, -12, 34, 24, 2.5);
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = driver?.isPlayer ? ersColor : '#FFFFFF';
     ctx.fill();
 
     ctx.font = '700 15px "Titillium Web", "Segoe UI", sans-serif';
@@ -321,7 +326,7 @@ function drawHUD(f, cfg) {
     ctx.fill();
 
     // Nome do piloto em caixa alta
-    ctx.font = '700 19px "Titillium Web", "Segoe UI", sans-serif';
+    ctx.font = '700 18px "Titillium Web", "Segoe UI", sans-serif';
     ctx.fillStyle = white;
     ctx.textAlign = 'left';
     ctx.fillText(driverName, 51, 0.5);
@@ -331,8 +336,8 @@ function drawHUD(f, cfg) {
     label(gapText, 474, frac, 17, gapColor, 'right', 75, 700);
   }
 
-  drawDriverRow('P3', '#E10600', 'SAINZ', '+0.241', ersColor, 0.19);
-  drawDriverRow('P4', '#00D2BE', 'RUSSELL', '+0.386', white, 0.54);
+  drawDriverRow(f.drivers[0], 0.19);
+  drawDriverRow(f.drivers[1], 0.54);
 
   // Faixa 3: ERS + 10 blocos segmentados amarelos + porcentagem à direita
   label('ERS', 172, 0.85, 14, ersColor, 'left', 45, 700);
@@ -485,6 +490,11 @@ function drawHUD(f, cfg) {
 // =============================================================================
 // NORMALIZAÇÃO DE TELEMETRIA (CONTRATO UNIVERSAL F1 24)
 // =============================================================================
+const DEFAULT_DRIVERS = [
+  { pos: 'P3', name: 'SAINZ', teamColor: '#E10600', gap: '+0.241', isPlayer: false },
+  { pos: 'P4', name: 'RUSSELL', teamColor: '#00D2BE', gap: '+0.386', isPlayer: true }
+];
+
 export function normalizeTelemetry(raw) {
   if (!raw || typeof raw !== 'object') {
     return {
@@ -496,7 +506,8 @@ export function normalizeTelemetry(raw) {
       brake: 0,
       drs: 'OFF',
       ers: 0,
-      tyres: null
+      tyres: null,
+      drivers: DEFAULT_DRIVERS
     };
   }
 
@@ -552,7 +563,17 @@ export function normalizeTelemetry(raw) {
     };
   }
 
-  return { speed, gear, rpm, maxRpm, throttle, brake, drs, ers, tyres };
+  const drivers = Array.isArray(d.drivers) && d.drivers.length >= 2
+    ? d.drivers.slice(0, 2).map(dr => ({
+        pos: String(dr?.pos || 'P-'),
+        name: String(dr?.name || '---').toUpperCase(),
+        teamColor: String(dr?.teamColor || '#FFFFFF'),
+        gap: String(dr?.gap || ''),
+        isPlayer: Boolean(dr?.isPlayer)
+      }))
+    : DEFAULT_DRIVERS;
+
+  return { speed, gear, rpm, maxRpm, throttle, brake, drs, ers, tyres, drivers };
 }
 
 // =============================================================================
