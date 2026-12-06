@@ -642,6 +642,61 @@ $('lockButton').onclick = window.toggleLock;
 $('centerButton').onclick = () => window.pywebview?.api.center_hud();
 $('closeButton').onclick = () => window.pywebview?.api.close_hud();
 
+// Arraste direto com pointer capture (segurar o mouse em qualquer parte da HUD para posicionar)
+(() => {
+  let drag = null;
+  const root = $('hudRoot');
+
+  root.addEventListener('mousedown', e => {
+    if (e.button === 0 && !locked && !e.target.closest('button') && window.pywebview?.api?.move_hud) {
+      e.stopPropagation();
+    }
+  });
+
+  root.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || locked || e.target.closest('button')) return;
+    const api = window.pywebview?.api;
+    if (!api?.move_hud) return;
+    e.preventDefault();
+    e.stopPropagation();
+    drag = {
+      id: e.pointerId,
+      offsetX: e.screenX - window.screenX,
+      offsetY: e.screenY - window.screenY,
+      lastX: window.screenX,
+      lastY: window.screenY,
+      pendingMove: false
+    };
+    document.body.classList.add('dragging');
+    try { root.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  root.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.lastX = Math.round(e.screenX - drag.offsetX);
+    drag.lastY = Math.round(e.screenY - drag.offsetY);
+    if (!drag.pendingMove) {
+      drag.pendingMove = true;
+      requestAnimationFrame(() => {
+        if (!drag) return;
+        drag.pendingMove = false;
+        window.pywebview?.api?.move_hud(drag.lastX, drag.lastY);
+      });
+    }
+  });
+
+  const endDrag = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    try { root.releasePointerCapture(e.pointerId); } catch {}
+    drag = null;
+    document.body.classList.remove('dragging');
+    window.pywebview?.api?.save_current_pos?.();
+  };
+
+  root.addEventListener('pointerup', endDrag);
+  root.addEventListener('pointercancel', endDrag);
+})();
+
 document.addEventListener('keydown', e => {
   if (e.key === 'F8' && !window.pywebview) {
     e.preventDefault();

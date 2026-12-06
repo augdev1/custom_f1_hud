@@ -256,6 +256,26 @@ class OverlayAPI:
             except Exception:
                 pass
 
+    def move_hud(self, x: int, y: int):
+        """Moves the floating HUD window directly via Win32 without stealing focus."""
+        hwnd = get_overlay_hwnd()
+        nx, ny = int(round(x)), int(round(y))
+        if hwnd and user32.IsWindow(hwnd):
+            user32.SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                nx, ny, 0, 0,
+                SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            )
+            return True
+        if app_window:
+            try:
+                app_window.move(nx, ny)
+                return True
+            except Exception:
+                pass
+        return False
+
 
 def startup_transparency_worker(window):
     """Monitors window initialization and applies Win32 hardware transparency immediately once fully sized."""
