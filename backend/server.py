@@ -23,9 +23,8 @@ from typing import Set, Dict, Any, Optional
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
+from .protocol import f118_packets, f124_packets
 from .protocol.f124_packets import (
-    unpack_player_telemetry,
-    unpack_player_status,
     PACKET_ID_CAR_TELEMETRY,
     PACKET_ID_CAR_STATUS,
     HEADER_SIZE,
@@ -137,10 +136,13 @@ class F1DatagramProtocol(asyncio.DatagramProtocol):
         logger.info("UDP Datagram transport bound and listening.")
 
     def datagram_received(self, data: bytes, addr):
-        if len(data) < HEADER_SIZE:
+        packet_format = int.from_bytes(data[:2], "little")
+        if packet_format == 2018 and len(data) >= f118_packets.HEADER_SIZE:
+            packet_id = data[3]
+        elif packet_format == 2024 and len(data) >= HEADER_SIZE:
+            packet_id = data[6]
+        else:
             return
-
-        packet_id = data[6]  # Packet ID offset in F1 24 header (data[0:2]=format, 2=year, 3=major, 4=minor, 5=version, 6=packet_id)
         self.packets_received += 1
         self.last_packet_time = time.time()
         self.last_sender = addr
@@ -149,9 +151,10 @@ class F1DatagramProtocol(asyncio.DatagramProtocol):
         if self.packets_received == 1 or self.packets_received % 300 == 0:
             logger.info(f"Recebendo telemetria real de {addr}! Packet ID: {packet_id}, Total: {self.packets_received}")
 
+        decoder = f118_packets if packet_format == 2018 else f124_packets
         try:
             if packet_id == PACKET_ID_CAR_STATUS:
-                _, status = unpack_player_status(data)
+                _, status = decoder.unpack_player_status(data)
                 self.state.update_status(
                     max_rpm=status.max_rpm,
                     drs_allowed=status.drs_allowed,
@@ -159,7 +162,7 @@ class F1DatagramProtocol(asyncio.DatagramProtocol):
                     ers_mode=status.ers_deploy_mode,
                 )
             elif packet_id == PACKET_ID_CAR_TELEMETRY:
-                header, telem = unpack_player_telemetry(data)
+                header, telem = decoder.unpack_player_telemetry(data)
                 frame = self.state.build_frame(telem, header.session_time)
                 frame["packetsReceived"] = self.packets_received
                 frame["sender"] = f"{addr[0]}:{addr[1]}"
@@ -425,7 +428,7 @@ async def serve_static_fallback(filename: str):
 
 if __name__ == "__main__":
     import uvicorn
-    host = os.getenv("API_HOST", "0.0.0.0")
-    port = int(os.getenv("API_PORT", "8000"))
+    host = os.getenv("API_HOST", "127.0.0.1")
+    port = int(os.getenv("API_PORT", "8765"))
     uvicorn.run("backend.server:app", host=host, port=port, log_level="info")
 

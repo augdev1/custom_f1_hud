@@ -1,7 +1,7 @@
 """
 F1 24 Custom HUD - Ultra-light Interactive Widget Overlay
 Size: 860x165 floating dashboard.
-True Win32 DWM hardware transparency with zero white border.
+A Win32 region follows the visible Halo and its movable controls.
 Press F8 or click Travar to lock into Race Mode (click-through).
 """
 
@@ -15,8 +15,10 @@ if sys.stderr is None:
     sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 import json
+import struct
 import time
 import ctypes
+from ctypes.wintypes import BOOL, DWORD, HWND, LPCWSTR, UINT
 from threading import Thread
 import webview
 
@@ -26,11 +28,8 @@ WS_EX_LAYERED = 0x00080000
 WS_EX_TRANSPARENT = 0x00000020
 WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_NOACTIVATE = 0x08000000
-LWA_COLORKEY = 0x00000001
-LWA_ALPHA = 0x00000002
 VK_F8 = 0x77
 
-GWLP_HWNDPARENT = -8
 HWND_TOPMOST = -1
 SWP_NOSIZE = 0x0001
 SWP_NOMOVE = 0x0002
@@ -42,6 +41,21 @@ user32 = ctypes.windll.user32
 gdi32 = ctypes.windll.gdi32
 dwmapi = ctypes.windll.dwmapi
 
+user32.FindWindowW.argtypes = (LPCWSTR, LPCWSTR)
+user32.FindWindowW.restype = HWND
+user32.IsWindow.argtypes = (HWND,)
+user32.IsWindow.restype = BOOL
+user32.SetWindowPos.argtypes = (HWND, HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, UINT)
+user32.SetWindowPos.restype = BOOL
+user32.SetWindowRgn.argtypes = (HWND, ctypes.c_void_p, BOOL)
+user32.SetWindowRgn.restype = ctypes.c_int
+gdi32.ExtCreateRegion.argtypes = (ctypes.c_void_p, DWORD, ctypes.c_void_p)
+gdi32.ExtCreateRegion.restype = ctypes.c_void_p
+gdi32.DeleteObject.argtypes = (ctypes.c_void_p,)
+gdi32.DeleteObject.restype = BOOL
+user32.GetWindowThreadProcessId.argtypes = (HWND, ctypes.POINTER(DWORD))
+user32.GetWindowThreadProcessId.restype = DWORD
+
 CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hud_position.json")
 
 HUD_WIDTH = 1200
@@ -51,37 +65,6 @@ is_clickthrough_active = False
 app_window = None
 
 
-def find_f1_game_hwnd():
-    """Finds F1 24 game window handle across active desktop windows."""
-    f1_hwnd = user32.FindWindowW("EGO_WindowClass", None)
-    if f1_hwnd and user32.IsWindow(f1_hwnd):
-        return f1_hwnd
-
-    res = []
-    def enum_cb(h, lparam):
-        class_buf = ctypes.create_unicode_buffer(128)
-        user32.GetClassNameW(h, class_buf, 128)
-        if class_buf.value == "EGO_WindowClass":
-            res.append(h)
-            return False
-        title_buf = ctypes.create_unicode_buffer(128)
-        user32.GetWindowTextW(h, title_buf, 128)
-        if "f1" in title_buf.value.lower() and "24" in title_buf.value:
-            res.append(h)
-            return False
-        return True
-
-    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
-    hdesk = user32.OpenInputDesktop(0, False, 0x0001 | 0x0040)
-    if hdesk:
-        user32.EnumDesktopWindows(hdesk, WNDENUMPROC(enum_cb), 0)
-        user32.CloseDesktop(hdesk)
-    else:
-        user32.EnumWindows(WNDENUMPROC(enum_cb), 0)
-
-    return res[0] if res else None
-
-
 class RECT(ctypes.Structure):
     _fields_ = [
         ("left", ctypes.c_long),
@@ -89,6 +72,10 @@ class RECT(ctypes.Structure):
         ("right", ctypes.c_long),
         ("bottom", ctypes.c_long),
     ]
+
+
+user32.GetClientRect.argtypes = (HWND, ctypes.POINTER(RECT))
+user32.GetClientRect.restype = BOOL
 
 
 class MARGINS(ctypes.Structure):
@@ -116,40 +103,20 @@ def get_overlay_hwnd():
             pass
     hwnd = user32.FindWindowW(None, "F1 24 Live HUD Overlay")
     if hwnd:
-        return hwnd
+        owner_pid = DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner_pid))
+        if owner_pid.value == os.getpid():
+            return hwnd
     return None
 
 
 def configure_window_transparency(hwnd, clickthrough=False):
-    """
-    Applies Hardware Window Region Clipping (20px rounded corners),
-    DWM Frame Extension, and HWND_TOPMOST.
-    Eliminates 100% of any black/white bounding box in hardware across any monitor/DPI scaling,
-    and forces the window to stay strictly superimposed on top of F1 24.
-    """
+    """Apply DWM transparency and input mode without resetting the HUD region."""
     if not hwnd:
         return
 
     try:
-        # 1. Hardware Rounded Region: always ensures at least HUD_WIDTH x HUD_HEIGHT
-        rect = RECT()
-        if user32.GetWindowRect(hwnd, ctypes.byref(rect)):
-            measured_w = rect.right - rect.left
-            measured_h = rect.bottom - rect.top
-            w = measured_w if measured_w >= 700 else HUD_WIDTH
-            h = measured_h if measured_h >= 100 else HUD_HEIGHT
-        else:
-            w, h = HUD_WIDTH, HUD_HEIGHT
-
-        radius_x = max(16, int(20 * (w / HUD_WIDTH)))
-        radius_y = max(16, int(20 * (h / HUD_HEIGHT)))
-        rgn = gdi32.CreateRoundRectRgn(0, 0, w, h, radius_x, radius_y)
-        user32.SetWindowRgn(hwnd, rgn, True)
-    except Exception:
-        pass
-
-    try:
-        # 2. DWM Extended Frame for true 32-bit per-pixel alpha glassmorphism
+        # 2. Extend the DWM frame across the client area
         margins = MARGINS(-1, -1, -1, -1)
         dwmapi.DwmExtendFrameIntoClientArea(hwnd, ctypes.byref(margins))
     except Exception:
@@ -166,12 +133,6 @@ def configure_window_transparency(hwnd, clickthrough=False):
 
         user32.SetWindowLongW(hwnd, GWL_EXSTYLE, flags)
 
-        # 4. Attach Ownership to F1 24 if running
-        f1_hwnd = find_f1_game_hwnd()
-        if f1_hwnd and user32.IsWindow(f1_hwnd):
-            user32.SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, f1_hwnd)
-
-        # 5. Immediate Z-Order reinforcement to HWND_TOPMOST
         user32.SetWindowPos(
             hwnd,
             HWND_TOPMOST,
@@ -185,11 +146,14 @@ def configure_window_transparency(hwnd, clickthrough=False):
 def load_saved_position(screen_w, screen_h):
     if os.path.exists(CONFIG_PATH):
         try:
-            with open(CONFIG_PATH, "r") as f:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 x = data.get("x")
                 y = data.get("y")
-                if x is not None and y is not None:
+                saved_w = data.get("screen_w")
+                saved_h = data.get("screen_h")
+                # Só reaproveita a posição se a resolução do monitor for a mesma; em outro PC centraliza sozinho
+                if x is not None and y is not None and saved_w == screen_w and saved_h == screen_h:
                     x = max(0, min(screen_w - HUD_WIDTH, int(x)))
                     y = max(0, min(screen_h - HUD_HEIGHT, int(y)))
                     return x, y
@@ -203,13 +167,55 @@ def load_saved_position(screen_w, screen_h):
 
 def save_position(x, y):
     try:
-        with open(CONFIG_PATH, "w") as f:
-            json.dump({"x": int(x), "y": int(y)}, f)
+        screen_w = user32.GetSystemMetrics(0)
+        screen_h = user32.GetSystemMetrics(1)
+        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+            json.dump({"x": int(x), "y": int(y), "screen_w": int(screen_w), "screen_h": int(screen_h)}, f)
     except Exception:
         pass
 
 
+def apply_hud_region(hwnd, width, height, strips):
+    # The frameless window's client area and window region share an origin.
+    client = RECT()
+    if not (width > 0 and height > 0 and strips and len(strips) <= 12000
+            and user32.GetClientRect(hwnd, ctypes.byref(client))):
+        return False
+
+    scale_x = client.right / width
+    scale_y = client.bottom / height
+    rectangles = []
+    for x1, y1, x2, y2 in strips:
+        if not (0 <= x1 < x2 <= width and 0 <= y1 < y2 <= height):
+            return False
+        left, right = round(x1 * scale_x), round(x2 * scale_x)
+        top, bottom = round(y1 * scale_y), round(y2 * scale_y)
+        if left < right and top < bottom:
+            rectangles.append((left, top, right, bottom))
+    if not rectangles:
+        return False
+
+    bounds = (
+        min(rect[0] for rect in rectangles), min(rect[1] for rect in rectangles),
+        max(rect[2] for rect in rectangles), max(rect[3] for rect in rectangles),
+    )
+    data = b"".join(struct.pack("<4i", *rect) for rect in rectangles)
+    header = struct.pack("<4I4i", 32, 1, len(rectangles), len(data), *bounds)
+    region = gdi32.ExtCreateRegion(None, len(header) + len(data), header + data)
+    if not region:
+        return False
+    if not user32.SetWindowRgn(hwnd, region, True):
+        gdi32.DeleteObject(region)
+        return False
+    # Windows owns the region after a successful SetWindowRgn.
+    return True
+
+
 class OverlayAPI:
+    def set_hud_region(self, width, height, strips):
+        hwnd = get_overlay_hwnd()
+        return bool(hwnd and apply_hud_region(hwnd, width, height, strips))
+
     def set_clickthrough(self, enabled: bool):
         global is_clickthrough_active
         is_clickthrough_active = enabled
@@ -312,32 +318,19 @@ def position_tracker_worker(window):
             pass
 
 
-def topmost_watchdog_worker(window):
-    """
-    Continuously maintains HWND_TOPMOST and F1 24 window ownership at 4Hz (every 250ms).
-    Guarantees that when the user clicks inside F1 24 or changes focus, the HUD NEVER drops behind the game.
-    """
+def topmost_watchdog_worker():
+    """Keep the independent HUD above other composited windows at 4 Hz."""
     while True:
         time.sleep(0.25)
         hwnd = get_overlay_hwnd()
         if hwnd and user32.IsWindow(hwnd):
-            try:
-                # 1. Maintain F1 24 owner relationship if game is running
-                f1_hwnd = find_f1_game_hwnd()
-                if f1_hwnd and user32.IsWindow(f1_hwnd):
-                    current_parent = user32.GetWindowLongPtrW(hwnd, GWLP_HWNDPARENT)
-                    if current_parent != f1_hwnd:
-                        user32.SetWindowLongPtrW(hwnd, GWLP_HWNDPARENT, f1_hwnd)
-
-                # 2. Reinforce TopMost Z-order continuously
-                user32.SetWindowPos(
-                    hwnd,
-                    HWND_TOPMOST,
-                    0, 0, 0, 0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW
-                )
-            except Exception:
-                pass
+            # Reassert z-order even if the extended style already says topmost.
+            user32.SetWindowPos(
+                hwnd,
+                HWND_TOPMOST,
+                0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            )
 
 
 BACKEND_HOST = os.getenv("HUD_BACKEND_HOST", "127.0.0.1")
@@ -448,11 +441,29 @@ def main():
     )
 
     Thread(target=startup_transparency_worker, args=(app_window,), daemon=True).start()
-    Thread(target=topmost_watchdog_worker, args=(app_window,), daemon=True).start()
+    Thread(target=topmost_watchdog_worker, daemon=True).start()
     Thread(target=hotkey_listener, args=(app_window,), daemon=True).start()
     Thread(target=position_tracker_worker, args=(app_window,), daemon=True).start()
     webview.start(debug=False)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:
+        import traceback
+        err_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "overlay_error.log")
+        try:
+            with open(err_path, "w", encoding="utf-8") as ef:
+                traceback.print_exc(file=ef)
+        except Exception:
+            pass
+        try:
+            user32.MessageBoxW(
+                0,
+                f"Falha ao iniciar o F1 24 Custom HUD:\n{exc}\n\nExecute 'instalar_no_pc.bat' para verificar as dependências.\nDetalhes salvos em: overlay_error.log",
+                "F1 24 Custom HUD",
+                0x00000010,
+            )
+        except Exception:
+            raise

@@ -17,6 +17,8 @@ src-tauri/target/
 scratch/
 hud_position.json
 *.log
+*.lnk
+actual_*.png
 
 # System
 Thumbs.db
