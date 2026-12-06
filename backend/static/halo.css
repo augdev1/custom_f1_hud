@@ -60,3 +60,6 @@ button {
 }
 button:hover { background: rgba(0, 245, 212, 0.25); border-color: var(--accent); }
 .locked #controls, .embedded #controls { display: none; }
+
+/* Keep circular geometry circular at every viewport size. */
+#haloCanvas{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
