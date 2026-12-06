@@ -30,3 +30,39 @@ test('connected WebSocket is not mistaken for live game telemetry', () => {
   assert.equal(connectionState(true,7000,10000),'STALE');
   assert.equal(connectionState(false,9000,10000),'OFFLINE');
 });
+
+test('halo.js module initializes and draws without runtime errors', async () => {
+  let fillCalls = 0;
+  const ctx = new Proxy({}, {
+    get(_, prop) {
+      if (prop === 'roundRect') return undefined;
+      if (prop === 'createLinearGradient' || prop === 'createRadialGradient') {
+        return () => ({ addColorStop: () => {} });
+      }
+      if (prop === 'getImageData') return () => ({ data: new Uint8ClampedArray(100) });
+      if (prop === 'fill') return () => { fillCalls++; };
+      return () => {};
+    }
+  });
+  globalThis.Path2D = class { moveTo(){} lineTo(){} bezierCurveTo(){} quadraticCurveTo(){} closePath(){} };
+  globalThis.document = {
+    createElement: () => ({ getContext: () => ctx, width: 1200, height: 480 }),
+    getElementById: (id) => id === 'haloCanvas'
+      ? { getContext: () => ctx, width: 2400, height: 960, getBoundingClientRect: () => ({ x: 0, y: 0, width: 1200, height: 480 }) }
+      : { onclick: null, textContent: '', classList: { toggle: () => {} }, addEventListener: () => {}, getBoundingClientRect: () => ({ x: 0, y: 0, width: 100, height: 20 }) },
+    body: { classList: { toggle: () => {}, add: () => {}, remove: () => {} } },
+    addEventListener: () => {}
+  };
+  globalThis.window = { toggleLock: null, addEventListener: () => {}, pywebview: null, innerWidth: 1200, innerHeight: 480 };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.location = { protocol: 'http:', hostname: '127.0.0.1', search: '' };
+  globalThis.performance = { now: () => Date.now() };
+  globalThis.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+  globalThis.WebSocket = class { constructor() {} close() {} };
+
+  const mod = await import('../backend/static/halo.js');
+  assert.ok(fillCalls > 0, 'Expected drawHUD() to render Canvas shapes on startup');
+  const norm = mod.normalizeTelemetry({ speed: 301, gear: 8, drivers: [{ pos: 'P1', name: 'VERSTAPPEN', teamColor: '#3671C6', gap: 'LEADER', isPlayer: true }, { pos: 'P2', name: 'NORRIS', teamColor: '#FF8000', gap: '+0.412', isPlayer: false }] });
+  assert.equal(norm.drivers[0].name, 'VERSTAPPEN');
+  assert.equal(norm.drivers[1].gap, '+0.412');
+});

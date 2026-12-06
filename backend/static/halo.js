@@ -61,6 +61,11 @@ let currentCfg = {
   showTyres: false
 };
 
+const DEFAULT_DRIVERS = [
+  { pos: 'P3', name: 'SAINZ', teamColor: '#E10600', gap: '+0.241', isPlayer: false },
+  { pos: 'P4', name: 'RUSSELL', teamColor: '#00D2BE', gap: '+0.386', isPlayer: true }
+];
+
 // Estado inicial com valores de referência F1 TV Broadcast
 let latestTelemetry = normalizeTelemetry({
   speed: 264,
@@ -490,11 +495,6 @@ function drawHUD(f, cfg) {
 // =============================================================================
 // NORMALIZAÇÃO DE TELEMETRIA (CONTRATO UNIVERSAL F1 24)
 // =============================================================================
-const DEFAULT_DRIVERS = [
-  { pos: 'P3', name: 'SAINZ', teamColor: '#E10600', gap: '+0.241', isPlayer: false },
-  { pos: 'P4', name: 'RUSSELL', teamColor: '#00D2BE', gap: '+0.386', isPlayer: true }
-];
-
 export function normalizeTelemetry(raw) {
   if (!raw || typeof raw !== 'object') {
     return {
