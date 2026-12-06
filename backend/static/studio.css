@@ -8,7 +8,7 @@
   font-family: 'Segoe UI', sans-serif;
 
   /* --- Paleta Principal da Página --- */
-  --bg-page: #0a1018;          /* Fundo principal da página */
+  --bg-page: #000000;          /* Fundo principal da página */
   --bg-surface: #192431;       /* Fundo padrão de botões */
   --bg-surface-alt: #151e29;   /* Fundo de presets e seletor de marchas */
   --bg-surface-hover: #1e2c3c; /* Fundo ao passar o mouse */
@@ -331,11 +331,12 @@ input[type="checkbox"] {
   background: var(--bg-surface-hover);
 }
 
-.preset-btn[data-preset="mercedes"]  { border-left: 3px solid #00f0ff; }
+.preset-btn[data-preset="f1tv"]      { border-left: 3px solid #e10600; }
+.preset-btn[data-preset="mercedes"]  { border-left: 3px solid #00d2be; }
 .preset-btn[data-preset="ferrari"]   { border-left: 3px solid #ef4444; }
-.preset-btn[data-preset="redbull"]   { border-left: 3px solid #ffd700; }
-.preset-btn[data-preset="mclaren"]   { border-left: 3px solid #ff8700; }
-.preset-btn[data-preset="aston"]     { border-left: 3px solid #006f62; }
+.preset-btn[data-preset="redbull"]   { border-left: 3px solid #3671c6; }
+.preset-btn[data-preset="mclaren"]   { border-left: 3px solid #ff8000; }
+.preset-btn[data-preset="aston"]     { border-left: 3px solid #229971; }
 .preset-btn[data-preset="cyberpunk"] { border-left: 3px solid #ff007f; }
 
 /* --- Seletor Manual de Marchas (Harness) --- */

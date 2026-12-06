@@ -1,19 +1,20 @@
 const $ = id => document.getElementById(id);
 
 const defaults = {
-  panelBg:'#162631', borderColor:'#AADAE8', textColor:'#F4F7FA', opacity:30, scale:100,
-  gearColor:'#54D8E8', accentColor:'#AADAE8', primaryColor:'#54D8E8',
-  secondaryColor:'#162631', ersColor:'#FFC857', throttleColor:'#69E6A6',
-  brakeColor:'#FF5268', showTyres:false, showHaloBar:false, theme:'halo-glass-edition'
+  panelBg:'#12131A', borderColor:'#E10600', textColor:'#F4F7FA', opacity:92, scale:100,
+  gearColor:'#FFFFFF', accentColor:'#E10600', primaryColor:'#FFFFFF',
+  secondaryColor:'#12131A', ersColor:'#FFD600', throttleColor:'#00E64D',
+  brakeColor:'#FF1E2D', showTyres:false, showHaloBar:false, theme:'f1-tv-official'
 };
 
 const presets = {
-  mercedes: { panelBg: '#060E14', borderColor: '#00F5D4', textColor: '#F4F7FA', gearColor: '#00F5D4', accentColor: '#00F5D4', ersColor: '#00D2BE', throttleColor: '#00F5D4', brakeColor: '#FF2A4D' },
-  ferrari: { panelBg: '#180A0A', borderColor: '#EF4444', textColor: '#F4F7FA', gearColor: '#EF4444', accentColor: '#EF4444', ersColor: '#FFD700', throttleColor: '#00E676', brakeColor: '#FF1744' },
-  redbull: { panelBg: '#080E1E', borderColor: '#FFD700', textColor: '#F4F7FA', gearColor: '#FFD700', accentColor: '#FFD700', ersColor: '#00F0FF', throttleColor: '#00E676', brakeColor: '#FF1744' },
-  mclaren: { panelBg: '#181008', borderColor: '#FF8700', textColor: '#F4F7FA', gearColor: '#FF8700', accentColor: '#FF8700', ersColor: '#00F0FF', throttleColor: '#00E676', brakeColor: '#FF1744' },
-  aston: { panelBg: '#061614', borderColor: '#00A88F', textColor: '#F4F7FA', gearColor: '#006F62', accentColor: '#00A88F', ersColor: '#00F0FF', throttleColor: '#00E676', brakeColor: '#FF1744' },
-  cyberpunk: { panelBg: '#16081A', borderColor: '#FF007F', textColor: '#F4F7FA', gearColor: '#FF007F', accentColor: '#FF007F', ersColor: '#00F0FF', throttleColor: '#00E676', brakeColor: '#FF007F' }
+  f1tv: { panelBg: '#12131A', borderColor: '#E10600', textColor: '#F4F7FA', opacity: 92, gearColor: '#FFFFFF', accentColor: '#E10600', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
+  mercedes: { panelBg: '#0E1318', borderColor: '#00D2BE', textColor: '#F4F7FA', opacity: 90, gearColor: '#00F5D4', accentColor: '#00D2BE', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
+  ferrari: { panelBg: '#160B0D', borderColor: '#E10600', textColor: '#F4F7FA', opacity: 92, gearColor: '#FFD600', accentColor: '#E10600', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
+  redbull: { panelBg: '#0B1020', borderColor: '#3671C6', textColor: '#F4F7FA', opacity: 92, gearColor: '#FFD600', accentColor: '#3671C6', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
+  mclaren: { panelBg: '#16110C', borderColor: '#FF8000', textColor: '#F4F7FA', opacity: 92, gearColor: '#FF8000', accentColor: '#FF8000', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
+  aston: { panelBg: '#091614', borderColor: '#229971', textColor: '#F4F7FA', opacity: 92, gearColor: '#CEDC00', accentColor: '#229971', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
+  cyberpunk: { panelBg: '#16081A', borderColor: '#FF007F', textColor: '#F4F7FA', opacity: 88, gearColor: '#FF007F', accentColor: '#FF007F', ersColor: '#00F0FF', throttleColor: '#00E676', brakeColor: '#FF007F' }
 };
 
 const fields = ['panelBg', 'borderColor', 'textColor', 'opacity', 'scale', 'gearColor', 'ersColor', 'throttleColor', 'brakeColor', 'showTyres'];

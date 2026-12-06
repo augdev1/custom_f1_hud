@@ -40,7 +40,7 @@
 
     <section class="preview" aria-label="Prévia da HUD no cockpit de referência">
       <div class="preview-head">
-        <span>01 / HALO GLASS EDITION</span>
+        <span>01 / F1 TV OFFICIAL BROADCAST</span>
         <button id="background">Fundo: cockpit</button>
       </div>
       <iframe id="preview" title="HUD ao vivo" src="/overlay?embedded=1"></iframe>
@@ -54,8 +54,8 @@
       <!-- 01: Transparência e Escala -->
       <article>
         <h2>01 <span>Transparência e escala</span></h2>
-        <label for="opacity">Opacidade dos painéis <output id="opacityValue">55%</output></label>
-        <input id="opacity" type="range" min="0" max="100" value="55">
+        <label for="opacity">Opacidade dos painéis <output id="opacityValue">92%</output></label>
+        <input id="opacity" type="range" min="0" max="100" value="92">
         <p>Os textos e indicadores mantêm 100% de legibilidade.</p>
         
         <label for="scale">Escala da HUD <output id="scaleValue">100%</output></label>
@@ -70,24 +70,24 @@
       <article>
         <h2>02 <span>Paleta de corrida & Presets</span></h2>
         <div class="colors">
-          <label><input type="color" id="panelBg" value="#162631">Painel</label>
-          <label><input type="color" id="borderColor" value="#AADAE8">Estrutura</label>
+          <label><input type="color" id="panelBg" value="#12131A">Painel</label>
+          <label><input type="color" id="borderColor" value="#E10600">Estrutura</label>
           <label><input type="color" id="textColor" value="#F4F7FA">Texto</label>
-          <label><input type="color" id="gearColor" value="#54D8E8">Marcha</label>
-          <label><input type="color" id="ersColor" value="#FFC857">ERS</label>
-          <label><input type="color" id="throttleColor" value="#69E6A6">Acelerador</label>
-          <label><input type="color" id="brakeColor" value="#FF5268">Freio</label>
+          <label><input type="color" id="gearColor" value="#FFFFFF">Marcha</label>
+          <label><input type="color" id="ersColor" value="#FFD600">ERS</label>
+          <label><input type="color" id="throttleColor" value="#00E64D">Acelerador</label>
+          <label><input type="color" id="brakeColor" value="#FF1E2D">Freio</label>
         </div>
 
         <div class="team-presets">
-          <span class="sub-label">PRESETS OFICIAIS DE EQUIPE (1 CLIQUE)</span>
+          <span class="sub-label">PRESETS OFICIAIS DE TRANSMISSÃO & EQUIPES</span>
           <div class="preset-grid">
+            <button type="button" class="preset-btn" data-preset="f1tv">F1 TV OFICIAL</button>
             <button type="button" class="preset-btn" data-preset="mercedes">MERCEDES</button>
             <button type="button" class="preset-btn" data-preset="ferrari">FERRARI</button>
             <button type="button" class="preset-btn" data-preset="redbull">RED BULL</button>
             <button type="button" class="preset-btn" data-preset="mclaren">MCLAREN</button>
             <button type="button" class="preset-btn" data-preset="aston">ASTON</button>
-            <button type="button" class="preset-btn" data-preset="cyberpunk">CYBERPUNK</button>
           </div>
         </div>
 
@@ -131,7 +131,7 @@
         <dl>
           <div><dt>Telemetria F1 24</dt><dd>127.0.0.1 : 20777 / UDP</dd></div>
           <div><dt>HUD local</dt><dd>8765 / TCP + WebSocket</dd></div>
-          <div><dt>Formato / frequência</dt><dd>2024 / 60 Hz</dd></div>
+          <div><dt>Formato / frequência</dt><dd>2018 / 2024</dd></div>
         </dl>
         <p>Abra <strong>iniciar_hud.bat</strong> para usar sobre o jogo. Arraste para alinhar ao halo e pressione <kbd>F8</kbd> para travar ou mover.</p>
         <p id="packetInfo">Nenhum pacote recebido.</p>
