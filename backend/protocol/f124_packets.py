@@ -14,6 +14,7 @@ HEADER_FORMAT = "<HBBBBBQfIIBB"
 HEADER_SIZE = struct.calcsize(HEADER_FORMAT)  # 29 bytes
 
 # Packet IDs
+PACKET_ID_SESSION = 1
 PACKET_ID_LAP_DATA = 2
 PACKET_ID_PARTICIPANTS = 4
 PACKET_ID_CAR_TELEMETRY = 6
@@ -137,6 +138,7 @@ class PlayerStatusData:
     fuel_in_tank: float               # kg (float)
     fuel_capacity: float              # kg (float)
     fuel_remaining_laps: float        # Laps (float)
+    visual_tyre_compound: int = 16    # 16=Soft, 17=Med, 18=Hard, 7=Inter, 8=Wet
 
 
 @dataclass(slots=True)
@@ -245,6 +247,7 @@ def unpack_player_status(buffer: bytes, player_car_index: Optional[int] = None) 
         fuel_in_tank=raw[5],
         fuel_capacity=raw[6],
         fuel_remaining_laps=raw[7],
+        visual_tyre_compound=raw[14],
     )
     return header, status
 
@@ -287,7 +290,7 @@ def pack_full_status_packet(header: PacketHeader, cars_status: List[PlayerStatus
             0, 0, 1, 56, 0,                   # tc, abs, fuelMix, frontBrakeBias, pitLimiter
             s.fuel_in_tank, s.fuel_capacity, s.fuel_remaining_laps,
             s.max_rpm, s.idle_rpm, s.max_gears, s.drs_allowed, s.drs_activation_distance,
-            16, 16, 3, 0,                     # actualTyre, visualTyre, tyresAge, fiaFlags
+            16, s.visual_tyre_compound, 3, 0, # actualTyre, visualTyre, tyresAge, fiaFlags
             500000.0, 120000.0,               # enginePowerICE, enginePowerMGUK
             s.ers_store_energy, s.ers_deploy_mode,
             50000.0, 20000.0, 100000.0,       # harvestedMGUK, harvestedMGUH, deployedThisLap
@@ -295,6 +298,17 @@ def pack_full_status_packet(header: PacketHeader, cars_status: List[PlayerStatus
         )
         buf.extend(car_bytes)
     return bytes(buf)
+
+
+def unpack_session_total_laps(buffer: bytes) -> Tuple[PacketHeader, int]:
+    """Extracts total_laps from Packet ID 1 (Session) without unpacking the full 753-byte packet."""
+    if len(buffer) < HEADER_SIZE + 4:
+        raise ValueError(f"Buffer underflow for Session: {len(buffer)}")
+    header = PacketHeader.unpack(buffer)
+    if header.packet_id != PACKET_ID_SESSION:
+        raise ValueError(f"Invalid packet_id {header.packet_id}, expected {PACKET_ID_SESSION}")
+    total_laps = buffer[HEADER_SIZE + 3]
+    return header, total_laps
 
 
 def format_driver_name(raw_name: bytes) -> str:

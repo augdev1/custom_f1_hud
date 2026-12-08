@@ -76,7 +76,11 @@ let latestTelemetry = normalizeTelemetry({
   brake: 0,
   drs: 1,
   drsAllowed: 1,
-  ersStoreEnergy: 3120000
+  ersStoreEnergy: 3120000,
+  ersDeployMode: 3,
+  visualTyreCompound: 16,
+  currentLap: 14,
+  totalLaps: 53
 });
 
 let connected = false;
@@ -215,14 +219,14 @@ function drawHUD(f, cfg) {
   ctx.fillStyle = bgGrad;
   ctx.fill(chassis);
 
-  // Contorno estrutural discreto nas laterais e base
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.10)';
-  ctx.lineWidth = 1.1;
+  // Contorno estrutural metálico fino em toda a carcaça
+  ctx.strokeStyle = 'rgba(205, 218, 232, 0.30)';
+  ctx.lineWidth = 1.3;
   ctx.stroke(chassis);
 
   // Detalhe chanfrado interno na base do pod central (acabamento mecânico F1 TV)
   ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
   ctx.beginPath();
   ctx.moveTo(515, 246);
   ctx.lineTo(548, 224);
@@ -240,7 +244,7 @@ function drawHUD(f, cfg) {
   ctx.fill();
   ctx.restore();
 
-  // Filete superior oficial F1 TV (#E10600 ou cor da Estrutura personalizada)
+  // Filete superior bicolor F1 TV: Prata escovado nas pontas -> Vermelho F1 / Estrutura no centro
   ctx.save();
   ctx.beginPath();
   ctx.moveTo(148, top(148) + 14);
@@ -252,7 +256,12 @@ function drawHUD(f, cfg) {
   for (let x = 720; x <= 1030; x += 8) ctx.lineTo(x, top(x));
   ctx.lineTo(1038, top(1038));
   ctx.lineTo(1052, top(1052) + 14);
-  ctx.strokeStyle = topAccentColor;
+  const topGrad = ctx.createLinearGradient(148, 0, 1052, 0);
+  topGrad.addColorStop(0.0, 'rgba(205, 218, 232, 0.85)');
+  topGrad.addColorStop(0.16, topAccentColor);
+  topGrad.addColorStop(0.84, topAccentColor);
+  topGrad.addColorStop(1.0, 'rgba(205, 218, 232, 0.85)');
+  ctx.strokeStyle = topGrad;
   ctx.lineWidth = 3.0;
   ctx.lineCap = 'butt';
   ctx.lineJoin = 'miter';
@@ -344,22 +353,48 @@ function drawHUD(f, cfg) {
   drawDriverRow(f.drivers[0], 0.19);
   drawDriverRow(f.drivers[1], 0.54);
 
-  // Faixa 3: ERS + 10 blocos segmentados amarelos + porcentagem à direita
+  // Faixa 3: ERS + 10 blocos segmentados + % + selo de modo (OVERTAKE / HOTLAP / MEDIUM)
   label('ERS', 172, 0.85, 14, ersColor, 'left', 45, 700);
 
   const ERS_BLOCKS = 10;
   const activeErs = Math.round((clamp(f.ers, 0, 100) / 100) * ERS_BLOCKS);
   for (let i = 0; i < ERS_BLOCKS; i++) {
-    const bx = 222 + i * 19.5;
+    const bx = 216 + i * 16.5;
     ctx.save();
     ctx.translate(bx, rowY(bx, 0.85));
     ctx.rotate(angle(bx));
-    drawRoundRect(ctx, -7.5, -6.5, 15, 13, 1.5);
+    drawRoundRect(ctx, -6.5, -6, 13, 12, 1.5);
     ctx.fillStyle = i < activeErs ? ersColor : '#252936';
     ctx.fill();
     ctx.restore();
   }
-  label(`${Math.round(f.ers)}%`, 474, 0.85, 15, white, 'right', 55, 700);
+
+  const ersModeInfo = f.ersMode === 3
+    ? { txt: 'OVERTAKE', bg: ersColor, fg: '#0D0E14' }
+    : f.ersMode === 2
+      ? { txt: 'HOTLAP', bg: '#00D2BE', fg: '#0D0E14' }
+      : f.ersMode === 1
+        ? { txt: 'MEDIUM', bg: 'rgba(255,255,255,0.14)', fg: white }
+        : null;
+
+  if (ersModeInfo) {
+    label(`${Math.round(f.ers)}%`, 416, 0.85, 14, white, 'right', 45, 700);
+    const pillX = 453;
+    ctx.save();
+    ctx.translate(pillX, rowY(pillX, 0.85));
+    ctx.rotate(chordAngle(422, 484, 0.85));
+    drawRoundRect(ctx, -31, -9, 62, 18, 2.5);
+    ctx.fillStyle = ersModeInfo.bg;
+    ctx.fill();
+    ctx.font = '700 10px "Titillium Web", "Segoe UI", sans-serif';
+    ctx.fillStyle = ersModeInfo.fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ersModeInfo.txt, 0, 0.5);
+    ctx.restore();
+  } else {
+    label(`${Math.round(f.ers)}%`, 474, 0.85, 15, white, 'right', 55, 700);
+  }
 
   // ---------------------------------------------------------------------------
   // 3. CÚPULA CENTRAL — DRS + SHIFT LIGHTS 15 LEDS + VELOCIDADE 264 KM/H
@@ -414,15 +449,46 @@ function drawHUD(f, cfg) {
 
   // Velocidade principal nítida padrão F1 TV Broadcast
   ctx.save();
-  ctx.font = '700 56px "Titillium Web", "Segoe UI", sans-serif';
+  ctx.font = '700 54px "Titillium Web", "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = white;
-  ctx.fillText(String(f.speed), cx, 174);
+  ctx.fillText(String(f.speed), cx, 168);
 
-  ctx.font = '600 13px "Titillium Web", "Segoe UI", sans-serif';
+  ctx.font = '600 12px "Titillium Web", "Segoe UI", sans-serif';
   ctx.fillStyle = '#B0BAC9';
-  ctx.fillText('KM/H', cx, 212);
+  ctx.fillText('KM/H', cx, 203);
+
+  // Rodapé do pod central: Composto Pirelli (S/M/H/I/W) + LAP atual/total
+  const tyreMap = {
+    16: { letter: 'S', color: '#FF2A2A' },
+    17: { letter: 'M', color: '#FFD600' },
+    18: { letter: 'H', color: '#F4F7FA' },
+    7:  { letter: 'I', color: '#00E64D' },
+    8:  { letter: 'W', color: '#1E90FF' },
+  };
+  const tyre = tyreMap[f.tyreCompound] || tyreMap[16];
+  const lapText = f.currentLap > 0
+    ? (f.totalLaps > 0 ? `LAP ${f.currentLap}/${f.totalLaps}` : `LAP ${f.currentLap}`)
+    : 'LAP --';
+
+  const footerY = 240;
+  // Anel circular Pirelli
+  ctx.beginPath();
+  ctx.arc(cx - 38, footerY, 8.5, 0, Math.PI * 2);
+  ctx.strokeStyle = tyre.color;
+  ctx.lineWidth = 2.0;
+  ctx.stroke();
+
+  ctx.font = '700 10px "Titillium Web", "Segoe UI", sans-serif';
+  ctx.fillStyle = white;
+  ctx.textAlign = 'center';
+  ctx.fillText(tyre.letter, cx - 38, footerY + 0.5);
+
+  ctx.font = '700 12px "Titillium Web", "Segoe UI", sans-serif';
+  ctx.fillStyle = '#D5DEE8';
+  ctx.textAlign = 'left';
+  ctx.fillText(lapText, cx - 23, footerY + 0.5);
   ctx.restore();
 
   // ---------------------------------------------------------------------------
@@ -506,6 +572,10 @@ export function normalizeTelemetry(raw) {
       brake: 0,
       drs: 'OFF',
       ers: 0,
+      ersMode: 0,
+      tyreCompound: 16,
+      currentLap: 0,
+      totalLaps: 0,
       tyres: null,
       drivers: DEFAULT_DRIVERS
     };
@@ -573,7 +643,12 @@ export function normalizeTelemetry(raw) {
       }))
     : DEFAULT_DRIVERS;
 
-  return { speed, gear, rpm, maxRpm, throttle, brake, drs, ers, tyres, drivers };
+  const ersMode = clamp(Math.round(Number(d.ersDeployMode ?? d.ers_deploy_mode ?? 0)) || 0, 0, 3);
+  const tyreCompound = Math.round(Number(d.visualTyreCompound ?? d.visual_tyre_compound ?? 16)) || 16;
+  const currentLap = Math.max(0, Math.round(Number(d.currentLap ?? d.current_lap ?? 0)) || 0);
+  const totalLaps = Math.max(0, Math.round(Number(d.totalLaps ?? d.total_laps ?? 0)) || 0);
+
+  return { speed, gear, rpm, maxRpm, throttle, brake, drs, ers, ersMode, tyreCompound, currentLap, totalLaps, tyres, drivers };
 }
 
 // =============================================================================

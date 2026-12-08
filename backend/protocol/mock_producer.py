@@ -22,6 +22,7 @@ from .f124_packets import (
     pack_full_status_packet,
     pack_lap_data_packet,
     pack_participants_packet,
+    PACKET_ID_SESSION,
     PACKET_ID_LAP_DATA,
     PACKET_ID_PARTICIPANTS,
     PACKET_ID_CAR_TELEMETRY,
@@ -270,7 +271,9 @@ class MockTelemetrySimulator:
         ]
         header_lap = PacketHeader(2024, 24, 1, 18, 1, PACKET_ID_LAP_DATA, 123456789012345678, self.session_time, self.frame_id, self.frame_id, self.player_index, 255)
         lap_bytes = pack_lap_data_packet(header_lap, cars)
-        return part_bytes, lap_bytes
+        header_sess = PacketHeader(2024, 24, 1, 18, 1, PACKET_ID_SESSION, 123456789012345678, self.session_time, self.frame_id, self.frame_id, self.player_index, 255)
+        sess_bytes = header_sess.pack() + bytes([0, 32, 24, 53])
+        return part_bytes, lap_bytes, sess_bytes
 
 
 def run_producer(
@@ -299,9 +302,10 @@ def run_producer(
             if sent_count % 3 == 0:
                 sock.sendto(status_bytes, (host, port))
             if sent_count % 6 == 0:
-                part_bytes, lap_bytes = sim.generate_leaderboard_packets()
+                part_bytes, lap_bytes, sess_bytes = sim.generate_leaderboard_packets()
                 if sent_count % 120 == 0:
                     sock.sendto(part_bytes, (host, port))
+                    sock.sendto(sess_bytes, (host, port))
                 sock.sendto(lap_bytes, (host, port))
                 
             sent_count += 1
@@ -343,9 +347,10 @@ async def run_producer_async(
             if sent_count % 3 == 0:
                 transport.sendto(status_bytes)
             if sent_count % 6 == 0:
-                part_bytes, lap_bytes = sim.generate_leaderboard_packets()
+                part_bytes, lap_bytes, sess_bytes = sim.generate_leaderboard_packets()
                 if sent_count % 120 == 0:
                     transport.sendto(part_bytes)
+                    transport.sendto(sess_bytes)
                 transport.sendto(lap_bytes)
             sent_count += 1
             

@@ -25,6 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .protocol import f118_packets, f124_packets
 from .protocol.f124_packets import (
+    PACKET_ID_SESSION,
     PACKET_ID_LAP_DATA,
     PACKET_ID_PARTICIPANTS,
     PACKET_ID_CAR_TELEMETRY,
@@ -98,17 +99,26 @@ class TelemetryState:
         self.drs_allowed: int = 0
         self.ers_store_energy: float = 4_000_000.0
         self.ers_deploy_mode: int = 0
+        self.visual_tyre_compound: int = 16
+        self.current_lap: int = 0
+        self.total_laps: int = 0
         self.participants: Dict[int, Dict[str, Any]] = {}
         self.drivers: list[Dict[str, Any]] = []
         
         # Latest unified telemetry payload
         self.latest_frame: Optional[Dict[str, Any]] = None
 
-    def update_status(self, max_rpm: int, drs_allowed: int, ers_energy: float, ers_mode: int):
+    def update_status(self, max_rpm: int, drs_allowed: int, ers_energy: float, ers_mode: int, visual_tyre: int = 16):
         self.max_rpm = max_rpm
         self.drs_allowed = drs_allowed
         self.ers_store_energy = ers_energy
         self.ers_deploy_mode = ers_mode
+        if visual_tyre:
+            self.visual_tyre_compound = visual_tyre
+
+    def update_session(self, total_laps: int):
+        if total_laps > 0:
+            self.total_laps = total_laps
 
     def update_participants(self, participants):
         self.participants = {
@@ -121,6 +131,8 @@ class TelemetryState:
         if not active:
             return
         p_pos = next((i for i, c in enumerate(active) if c.car_index == player_index), None)
+        if p_pos is not None and active[p_pos].current_lap_num > 0:
+            self.current_lap = active[p_pos].current_lap_num
         if p_pos is None:
             pair = active[:2]
         elif p_pos == 0:
@@ -154,6 +166,9 @@ class TelemetryState:
             "drsAllowed": self.drs_allowed,
             "ersStoreEnergy": round(self.ers_store_energy, 1),
             "ersDeployMode": self.ers_deploy_mode,
+            "visualTyreCompound": self.visual_tyre_compound,
+            "currentLap": self.current_lap,
+            "totalLaps": self.total_laps,
             "brakesTemperature": list(telem_data.brakes_temperature),
             "tyresSurfaceTemperature": list(telem_data.tyres_surface_temperature),
             "sendTimestampMs": time.perf_counter() * 1000.0,
@@ -200,7 +215,10 @@ class F1DatagramProtocol(asyncio.DatagramProtocol):
 
         decoder = f118_packets if packet_format == 2018 else f124_packets
         try:
-            if packet_id == PACKET_ID_PARTICIPANTS and packet_format == 2024:
+            if packet_id == PACKET_ID_SESSION and packet_format == 2024:
+                _, total_laps = f124_packets.unpack_session_total_laps(data)
+                self.state.update_session(total_laps)
+            elif packet_id == PACKET_ID_PARTICIPANTS and packet_format == 2024:
                 _, _, participants = f124_packets.unpack_participants(data)
                 self.state.update_participants(participants)
             elif packet_id == PACKET_ID_LAP_DATA and packet_format == 2024:
@@ -213,6 +231,7 @@ class F1DatagramProtocol(asyncio.DatagramProtocol):
                     drs_allowed=status.drs_allowed,
                     ers_energy=status.ers_store_energy,
                     ers_mode=status.ers_deploy_mode,
+                    visual_tyre=getattr(status, "visual_tyre_compound", 16),
                 )
             elif packet_id == PACKET_ID_CAR_TELEMETRY:
                 header, telem = decoder.unpack_player_telemetry(data)
