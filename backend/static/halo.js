@@ -224,26 +224,6 @@ function drawHUD(f, cfg) {
   ctx.lineWidth = 1.3;
   ctx.stroke(chassis);
 
-  // Detalhe chanfrado interno na base do pod central (acabamento mecânico F1 TV)
-  ctx.save();
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
-  ctx.beginPath();
-  ctx.moveTo(515, 246);
-  ctx.lineTo(548, 224);
-  ctx.lineTo(564, 264);
-  ctx.lineTo(538, 255);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(685, 246);
-  ctx.lineTo(652, 224);
-  ctx.lineTo(636, 264);
-  ctx.lineTo(662, 255);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
   // Filete superior bicolor F1 TV: Prata escovado nas pontas -> Vermelho F1 / Estrutura no centro
   ctx.save();
   ctx.beginPath();
