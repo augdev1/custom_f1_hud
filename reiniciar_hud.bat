@@ -22,7 +22,7 @@ echo [1/3] Encerrando processos antigos da HUD e servidor...
 powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*backend.server*' -or $_.CommandLine -like '*backend.server:app*' -or $_.CommandLine -like '*run_overlay*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 timeout /t 1 /nobreak >nul
 
-echo [2/3] Iniciando servidor de telemetria (UDP 20777 / HTTP 8765)...
+echo [2/3] Iniciando servidor de telemetria (UDP 20778 / HTTP 8765)...
 powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -WorkingDirectory '%~dp0' -FilePath '%~dp0.venv\Scripts\python.exe' -ArgumentList '-m','backend.server'" >nul 2>&1
 for /L %%I in (1,1,15) do (
     curl.exe -s -f http://127.0.0.1:8765/health >nul 2>&1 && goto :BACKEND_UP
@@ -39,7 +39,7 @@ if exist ".venv\Scripts\pythonw.exe" (
 
 echo.
 echo ========================================================
-echo HUD Reiniciada com Sucesso! Telemetria ativa na porta 20777
+echo HUD Reiniciada com Sucesso! Telemetria ativa na porta 20778
 echo ========================================================
 timeout /t 2 >nul
 exit /b 0

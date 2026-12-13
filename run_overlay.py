@@ -355,6 +355,7 @@ def topmost_watchdog_worker():
 
 BACKEND_HOST = os.getenv("HUD_BACKEND_HOST", "127.0.0.1")
 BACKEND_PORT = os.getenv("HUD_BACKEND_PORT", "8765")
+UDP_PORT = int(os.getenv("F1_UDP_PORT", "20778"))
 BACKEND_BASE_URL = os.getenv("HUD_BACKEND_URL", f"http://{BACKEND_HOST}:{BACKEND_PORT}")
 
 
@@ -368,13 +369,13 @@ def ensure_backend_running():
     health_url = f"{BACKEND_BASE_URL}/health"
     try:
         with urllib.request.urlopen(health_url, timeout=0.8) as r:
-            if r.status == 200 and json.load(r).get("udp_port") == 20777:
-                print(f"[HUD Overlay] Servidor backend de telemetria ativo em {BACKEND_BASE_URL}.")
+            if r.status == 200 and json.load(r).get("udp_port") == UDP_PORT:
+                print(f"[HUD Overlay] Servidor backend de telemetria ativo em {BACKEND_BASE_URL} (UDP {UDP_PORT}).")
                 return True
     except Exception:
         pass
 
-    print("[HUD Overlay] Servidor backend de telemetria não detectado. Iniciando servidor local na porta 20777 (UDP)...")
+    print(f"[HUD Overlay] Servidor backend de telemetria não detectado. Iniciando servidor local na porta {UDP_PORT} (UDP)...")
     try:
         import subprocess
         base_dir = os.path.dirname(os.path.abspath(__file__))
@@ -403,8 +404,8 @@ def ensure_backend_running():
             time.sleep(0.2)
             try:
                 with urllib.request.urlopen(health_url, timeout=0.4) as r:
-                    if r.status == 200 and json.load(r).get("udp_port") == 20777:
-                        print(f"[HUD Overlay] Servidor backend iniciado com sucesso! Escutando UDP 20777.")
+                    if r.status == 200 and json.load(r).get("udp_port") == UDP_PORT:
+                        print(f"[HUD Overlay] Servidor backend iniciado com sucesso! Escutando UDP {UDP_PORT}.")
                         return True
             except Exception:
                 pass

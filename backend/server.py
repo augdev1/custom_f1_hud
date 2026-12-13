@@ -37,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("F1TelemetryServer")
 
 UDP_HOST = os.getenv("F1_UDP_HOST", "0.0.0.0")
-UDP_PORT = int(os.getenv("F1_UDP_PORT", "20777"))
+UDP_PORT = int(os.getenv("F1_UDP_PORT", "20778"))
 
 from pathlib import Path
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "hud_config.json"

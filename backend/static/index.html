@@ -40,7 +40,7 @@
 
     <section class="preview" aria-label="Prévia da HUD no cockpit de referência">
       <div class="preview-head">
-        <span>01 / F1 TV OFFICIAL BROADCAST</span>
+        <span>01 / SPATIAL GLASS HALO HUD</span>
         <button id="background">Fundo: cockpit</button>
       </div>
       <iframe id="preview" title="HUD ao vivo" src="/overlay?embedded=1"></iframe>
@@ -70,18 +70,19 @@
       <article>
         <h2>02 <span>Paleta de corrida & Presets</span></h2>
         <div class="colors">
-          <label><input type="color" id="panelBg" value="#12131A">Painel</label>
-          <label><input type="color" id="borderColor" value="#E10600">Estrutura</label>
+          <label><input type="color" id="panelBg" value="#0B0F16">Painel</label>
+          <label><input type="color" id="borderColor" value="#00E5FF">Estrutura</label>
           <label><input type="color" id="textColor" value="#F4F7FA">Texto</label>
           <label><input type="color" id="gearColor" value="#FFFFFF">Marcha</label>
-          <label><input type="color" id="ersColor" value="#FFD600">ERS</label>
-          <label><input type="color" id="throttleColor" value="#00E64D">Acelerador</label>
-          <label><input type="color" id="brakeColor" value="#FF1E2D">Freio</label>
+          <label><input type="color" id="ersColor" value="#FFB547">ERS</label>
+          <label><input type="color" id="throttleColor" value="#3DFFB0">Acelerador</label>
+          <label><input type="color" id="brakeColor" value="#FF5A5F">Freio</label>
         </div>
 
         <div class="team-presets">
           <span class="sub-label">PRESETS OFICIAIS DE TRANSMISSÃO & EQUIPES</span>
           <div class="preset-grid">
+            <button type="button" class="preset-btn" data-preset="spatial">SPATIAL GLASS</button>
             <button type="button" class="preset-btn" data-preset="f1tv">F1 TV OFICIAL</button>
             <button type="button" class="preset-btn" data-preset="mercedes">MERCEDES</button>
             <button type="button" class="preset-btn" data-preset="ferrari">FERRARI</button>
@@ -129,7 +130,7 @@
       <article>
         <h2>04 <span>Pronto para a pista</span></h2>
         <dl>
-          <div><dt>Telemetria F1 24</dt><dd>127.0.0.1 : 20777 / UDP</dd></div>
+          <div><dt>Telemetria F1 24</dt><dd>127.0.0.1 : 20778 / UDP</dd></div>
           <div><dt>HUD local</dt><dd>8765 / TCP + WebSocket</dd></div>
           <div><dt>Formato / frequência</dt><dd>2018 / 2024</dd></div>
         </dl>
