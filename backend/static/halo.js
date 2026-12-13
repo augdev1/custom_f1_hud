@@ -1,6 +1,6 @@
 // =============================================================================
-// F1 24 OFFICIAL BROADCAST HALO HUD - F1 TV OFFICIAL EDITION (CANVAS 2D DPR 2x)
-// Geometria concêntrica ao Halo, chanfros F1 TV, shift lights 15 LEDs e P3/P4
+// F1 24 HALO HUD - SPATIAL GLASS / HYPERCAR EDITION (CANVAS 2D DPR 2x)
+// Geometria concentrica ao Halo, vidro fume, arco de RPM continuo e P3/P4
 // =============================================================================
 
 const $ = id => document.getElementById(id);
@@ -45,18 +45,18 @@ function drawRoundRect(c, x, y, width, height, radius) {
   c.closePath();
 }
 
-// Configurações padrão F1 TV Oficial (100% personalizáveis pelo Studio)
+// Configuracoes padrao Spatial Glass (100% personalizaveis pelo Studio)
 let currentCfg = {
   scale: 100,
-  opacity: 92,
-  accentColor: '#E10600',
-  borderColor: '#E10600',
+  opacity: 90,
+  accentColor: '#00E5FF',
+  borderColor: '#00E5FF',
   textColor: '#F4F7FA',
-  panelBg: '#12131A',
+  panelBg: '#0B0F16',
   gearColor: '#FFFFFF',
-  ersColor: '#FFD600',
-  throttleColor: '#00E64D',
-  brakeColor: '#FF1E2D',
+  ersColor: '#FFB547',
+  throttleColor: '#3DFFB0',
+  brakeColor: '#FF5A5F',
   showHaloBar: false,
   showTyres: false
 };
@@ -149,8 +149,19 @@ function syncWindowRegion(chassis, scale) {
 }
 
 // =============================================================================
-// RENDERIZADOR CANVAS 2D — ESTILO F1 TV OFICIAL (DPR 2x: 2400 x 960)
+// RENDERIZADOR CANVAS 2D — ESTILO SPATIAL GLASS / HYPERCAR (DPR 2x: 2400 x 960)
+// Vidro fume obsidiana, filete especular de 1px titanio/ciano, barras continuas
+// fluidas e tipografia suica. Mesma geometria do chassi (recorte Win32 intacto).
 // =============================================================================
+const FONT_UI = '"Inter", "Titillium Web", "Segoe UI", sans-serif';
+const FONT_NUM = '"Titillium Web", "Inter", "Segoe UI", sans-serif';
+const RPM_GRADIENT = [
+  [0.0, '#00E5FF'],  // Ciano
+  [0.45, '#00E676'], // Esmeralda
+  [0.75, '#FF1E3C'], // Vermelho
+  [1.0, '#B04DFF']   // Violeta (shift limit)
+];
+
 function drawHUD(f, cfg) {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.save();
@@ -162,49 +173,55 @@ function drawHUD(f, cfg) {
   ctx.translate(-600, -240);
   document.body.classList.toggle('embedded', location.search.includes('embedded=1'));
 
-  // Geometria parabólica calibrada para abraçar o Halo sem vazar sobre os pneus
+  // Geometria parabolica calibrada para abracar o Halo sem vazar sobre os pneus
   const top = x => 110 + 0.00060 * (x - 600) ** 2;
   const angle = x => Math.atan(0.00120 * (x - 600));
   const wingH = x => 140 - 22 * Math.pow(clamp((Math.abs(x - 600) - 180) / 275, 0, 1), 1.5);
   const rowY = (x, frac) => top(x) + wingH(x) * frac;
 
   const opacity = clamp(cfg.opacity ?? 92, 0, 100) / 100;
-  const panelColor = cfg.panelBg || '#12131A';
-  const topAccentColor = cfg.borderColor || cfg.accentColor || '#E10600';
+  const panelColor = cfg.panelBg || '#0B0F16';
+  const edgeAccent = cfg.borderColor || cfg.accentColor || '#00E5FF';
   const white = cfg.textColor || '#F4F7FA';
-  const muted = '#8E99A8';
-  const thrColor = cfg.throttleColor || '#00E64D';
-  const brkColor = cfg.brakeColor || '#FF1E2D';
-  const ersColor = cfg.ersColor || '#FFD600';
+  const muted = 'rgba(176, 190, 208, 0.72)';
+  const faint = 'rgba(244, 247, 250, 0.34)';
+  const track = 'rgba(255, 255, 255, 0.075)';
+  const thrColor = cfg.throttleColor || '#3DFFB0';
+  const brkColor = cfg.brakeColor || '#FF5A5F';
+  const ersColor = cfg.ersColor || '#FFB547';
   const gearActiveBg = cfg.gearColor || '#FFFFFF';
+  const now = performance.now();
+
+  const glowOn = (color, blur = 8, alpha = 0.65) => {
+    ctx.shadowColor = hexToRgba(color, alpha);
+    ctx.shadowBlur = blur;
+  };
+  const glowOff = () => {
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+  };
 
   // ---------------------------------------------------------------------------
-  // 1. CHASSI PRINCIPAL COM CHANFROS ANGULARES F1 TV
+  // 1. CHASSI (mesma silhueta do Halo para manter o recorte da janela)
   // ---------------------------------------------------------------------------
   const chassis = new Path2D();
-  // Chanfro superior esquerdo (corte angular F1 TV)
   chassis.moveTo(148, top(148) + 14);
   chassis.lineTo(162, top(162));
   for (let x = 170; x <= 490; x += 10) chassis.lineTo(x, top(x));
-  // Cúpula central elevada do DRS com ombros angulares limpos
   chassis.bezierCurveTo(528, top(490) - 2, 534, 52, 564, 52);
   chassis.lineTo(636, 52);
   chassis.bezierCurveTo(666, 52, 672, top(710) - 2, 710, top(710));
   for (let x = 720; x <= 1030; x += 10) chassis.lineTo(x, top(x));
-  // Chanfro superior e lateral direita
   chassis.lineTo(1038, top(1038));
   chassis.lineTo(1052, top(1052) + 14);
   chassis.lineTo(1056, top(1056) + wingH(1056) - 10);
   chassis.lineTo(1046, top(1046) + wingH(1046));
-  // Borda inferior direita acompanhando o Halo
   for (let x = 1036; x >= 690; x -= 10) chassis.lineTo(x, top(x) + wingH(x));
-  // Base facetada do pod central (estilo F1 TV onboard)
   chassis.lineTo(662, 256);
   chassis.lineTo(644, 268);
   chassis.lineTo(556, 268);
   chassis.lineTo(538, 256);
   chassis.lineTo(510, top(510) + wingH(510));
-  // Borda inferior esquerda acompanhando o Halo
   for (let x = 500; x >= 164; x -= 10) chassis.lineTo(x, top(x) + wingH(x));
   chassis.lineTo(154, top(154) + wingH(154));
   chassis.lineTo(144, top(144) + wingH(144) - 10);
@@ -212,240 +229,346 @@ function drawHUD(f, cfg) {
 
   syncWindowRegion(chassis, scale);
 
-  // Preenchimento sólido/translúcido escuro profundo F1 TV
-  const bgGrad = ctx.createLinearGradient(600, 52, 600, 340);
-  bgGrad.addColorStop(0, hexToRgba(panelColor, clamp(opacity + 0.04, 0, 1)));
-  bgGrad.addColorStop(1, hexToRgba(panelColor, opacity));
-  ctx.fillStyle = bgGrad;
+  // Corpo de vidro fume obsidiana
+  const bodyGrad = ctx.createLinearGradient(600, 52, 600, 340);
+  bodyGrad.addColorStop(0, hexToRgba(panelColor, clamp(opacity * 0.86, 0, 1)));
+  bodyGrad.addColorStop(0.55, hexToRgba(panelColor, clamp(opacity * 0.94, 0, 1)));
+  bodyGrad.addColorStop(1, hexToRgba(panelColor, opacity));
+  ctx.fillStyle = bodyGrad;
   ctx.fill(chassis);
 
-  // Contorno estrutural metálico fino em toda a carcaça
-  ctx.strokeStyle = 'rgba(205, 218, 232, 0.30)';
-  ctx.lineWidth = 1.3;
+  ctx.save();
+  ctx.clip(chassis);
+
+  // Reflexo especular difuso no terco superior (sensacao de vidro curvo)
+  const sheen = ctx.createLinearGradient(600, 52, 600, 230);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.085)');
+  sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0.025)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sheen;
+  ctx.fill(chassis);
+
+  // Halo de luz ambiente por tras da velocidade
+  const core = ctx.createRadialGradient(600, 170, 8, 600, 170, 150);
+  core.addColorStop(0, hexToRgba(edgeAccent, 0.10));
+  core.addColorStop(1, hexToRgba(edgeAccent, 0));
+  ctx.fillStyle = core;
+  ctx.fillRect(440, 52, 320, 230);
+
+  // Bisel interno: borda luminosa sutil por dentro do vidro
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
+  ctx.lineWidth = 6;
+  ctx.stroke(chassis);
+  ctx.restore();
+
+  // Contorno externo titanio de 1px
+  ctx.strokeStyle = 'rgba(214, 226, 240, 0.20)';
+  ctx.lineWidth = 1;
   ctx.stroke(chassis);
 
-  // Filete superior bicolor F1 TV: Prata escovado nas pontas -> Vermelho F1 / Estrutura no centro
+  // Filete especular superior: titanio nas pontas -> acento ciano no centro
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(148, top(148) + 14);
-  ctx.lineTo(162, top(162));
+  ctx.moveTo(162, top(162));
   for (let x = 170; x <= 490; x += 8) ctx.lineTo(x, top(x));
   ctx.bezierCurveTo(528, top(490) - 2, 534, 52, 564, 52);
   ctx.lineTo(636, 52);
   ctx.bezierCurveTo(666, 52, 672, top(710) - 2, 710, top(710));
   for (let x = 720; x <= 1030; x += 8) ctx.lineTo(x, top(x));
   ctx.lineTo(1038, top(1038));
-  ctx.lineTo(1052, top(1052) + 14);
-  const topGrad = ctx.createLinearGradient(148, 0, 1052, 0);
-  topGrad.addColorStop(0.0, 'rgba(205, 218, 232, 0.85)');
-  topGrad.addColorStop(0.16, topAccentColor);
-  topGrad.addColorStop(0.84, topAccentColor);
-  topGrad.addColorStop(1.0, 'rgba(205, 218, 232, 0.85)');
-  ctx.strokeStyle = topGrad;
-  ctx.lineWidth = 3.0;
-  ctx.lineCap = 'butt';
-  ctx.lineJoin = 'miter';
+  const edgeGrad = ctx.createLinearGradient(162, 0, 1038, 0);
+  edgeGrad.addColorStop(0.0, 'rgba(230, 238, 248, 0.10)');
+  edgeGrad.addColorStop(0.22, 'rgba(230, 238, 248, 0.70)');
+  edgeGrad.addColorStop(0.42, edgeAccent);
+  edgeGrad.addColorStop(0.58, edgeAccent);
+  edgeGrad.addColorStop(0.78, 'rgba(230, 238, 248, 0.70)');
+  edgeGrad.addColorStop(1.0, 'rgba(230, 238, 248, 0.10)');
+  ctx.strokeStyle = edgeGrad;
+  ctx.lineWidth = 1.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  glowOn(edgeAccent, 7, 0.55);
   ctx.stroke();
+  glowOff();
   ctx.restore();
 
   // ---------------------------------------------------------------------------
-  // HELPERS DE LINHAS DIVISÓRIAS E RÓTULOS ALINHADOS PELA CORDA
+  // HELPERS: texto alinhado pela corda e barras continuas sobre a curva
   // ---------------------------------------------------------------------------
-  function dividerCurve(start, end, frac) {
-    ctx.beginPath();
-    for (let x = start; x <= end; x += 4) {
-      const y = rowY(x, frac);
-      if (x === start) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
-    ctx.lineWidth = 1.0;
-    ctx.stroke();
-  }
-
   function chordAngle(x1, x2, frac) {
     return Math.atan2(rowY(x2, frac) - rowY(x1, frac), x2 - x1);
   }
 
-  function label(value, x, frac, size = 18, color = white, align = 'left', span = 105, weight = 700) {
+  function label(value, x, frac, opts = {}) {
+    const {
+      size = 15, color = white, align = 'left', span = 100,
+      weight = 600, font = FONT_UI, spacing = 0
+    } = opts;
     const x2 = align === 'right' ? x - span : x + span;
     const rot = align === 'right' ? chordAngle(x2, x, frac) : chordAngle(x, x2, frac);
     ctx.save();
     ctx.translate(x, rowY(x, frac));
     ctx.rotate(rot);
-    ctx.font = `${weight} ${size}px "Titillium Web", "Segoe UI", sans-serif`;
+    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.letterSpacing = `${spacing}px`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
     ctx.fillStyle = color;
-    ctx.fillText(String(value), 0, 0);
+    ctx.fillText(String(value), 0, 0.5);
+    ctx.letterSpacing = '0px';
     ctx.restore();
   }
 
-  // Linhas divisórias horizontais curvas 100% simétricas entre as duas asas
-  dividerCurve(162, 492, 0.38);
-  dividerCurve(162, 492, 0.70);
-  dividerCurve(708, 1038, 0.38);
-  dividerCurve(708, 1038, 0.70);
+  function curvePath(x1, x2, frac) {
+    ctx.beginPath();
+    ctx.moveTo(x1, rowY(x1, frac));
+    const step = x2 >= x1 ? 3 : -3;
+    for (let x = x1 + step; step > 0 ? x < x2 : x > x2; x += step) ctx.lineTo(x, rowY(x, frac));
+    ctx.lineTo(x2, rowY(x2, frac));
+  }
+
+  function curveBar(x1, x2, frac, ratio, color, width = 6) {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineWidth = width;
+    curvePath(x1, x2, frac);
+    ctx.strokeStyle = track;
+    ctx.stroke();
+    const r = clamp(ratio, 0, 1);
+    if (r > 0.005) {
+      curvePath(x1, x1 + (x2 - x1) * r, frac);
+      ctx.strokeStyle = color;
+      glowOn(color, 9, 0.6);
+      ctx.stroke();
+      glowOff();
+    }
+    ctx.restore();
+  }
+
+  function hairline(x1, x2, frac) {
+    ctx.save();
+    curvePath(x1, x2, frac);
+    const g = ctx.createLinearGradient(x1, 0, x2, 0);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    g.addColorStop(0.5, 'rgba(255, 255, 255, 0.07)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  hairline(170, 486, 0.37);
+  hairline(170, 486, 0.70);
+  hairline(714, 1030, 0.37);
+  hairline(714, 1030, 0.70);
 
   // ---------------------------------------------------------------------------
-  // 2. ASA ESQUERDA — P3 SAINZ / P4 RUSSELL / BATERIA ERS EM BLOCOS
+  // 2. ASA ESQUERDA — POSICOES / DELTAS FLUTUANTES + ERS SLIMLINE
   // ---------------------------------------------------------------------------
   function drawDriverRow(driver, frac) {
     const posText = driver?.pos || 'P-';
     const teamHex = driver?.teamColor || '#FFFFFF';
     const driverName = (driver?.name || '---').slice(0, 11);
     const gapText = driver?.gap || '';
-    const gapColor = gapText === 'LEADER' ? ersColor : (driver?.isPlayer ? white : ersColor);
-    const baseX = 172;
-    const rot = chordAngle(baseX, baseX + 145, frac);
+    const isPlayer = Boolean(driver?.isPlayer);
+    const baseX = 174;
 
     ctx.save();
     ctx.translate(baseX, rowY(baseX, frac));
-    ctx.rotate(rot);
+    ctx.rotate(chordAngle(baseX, baseX + 145, frac));
 
-    // Caixa branca sólida de posição (P3 / P4) padrão F1 TV
-    drawRoundRect(ctx, 0, -12, 34, 24, 2.5);
-    ctx.fillStyle = driver?.isPlayer ? ersColor : '#FFFFFF';
-    ctx.fill();
-
-    ctx.font = '700 15px "Titillium Web", "Segoe UI", sans-serif';
-    ctx.fillStyle = '#0D0E14';
+    // Pilula de posicao: vazada para rivais, preenchida para o jogador
+    drawRoundRect(ctx, 0, -10.5, 34, 21, 10.5);
+    if (isPlayer) {
+      ctx.fillStyle = white;
+      glowOn(white, 8, 0.35);
+      ctx.fill();
+      glowOff();
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(244, 247, 250, 0.38)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.font = `700 12px ${FONT_UI}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.fillStyle = isPlayer ? '#0A0D14' : white;
     ctx.fillText(posText, 17, 0.5);
 
-    // Barra vertical na cor oficial da equipe
-    drawRoundRect(ctx, 39, -12, 4, 24, 1);
+    // Barra fina na cor da equipe com brilho
+    drawRoundRect(ctx, 42, -9, 3, 18, 1.5);
     ctx.fillStyle = teamHex;
+    glowOn(teamHex, 6, 0.8);
     ctx.fill();
+    glowOff();
 
-    // Nome do piloto em caixa alta
-    ctx.font = '700 18px "Titillium Web", "Segoe UI", sans-serif';
-    ctx.fillStyle = white;
+    ctx.font = `600 16px ${FONT_UI}`;
+    ctx.letterSpacing = '0.6px';
     ctx.textAlign = 'left';
-    ctx.fillText(driverName, 51, 0.5);
+    ctx.fillStyle = white;
+    ctx.fillText(driverName, 53, 0.5);
+    ctx.letterSpacing = '0px';
     ctx.restore();
 
-    // Intervalo alinhado à direita da asa esquerda
-    label(gapText, 474, frac, 17, gapColor, 'right', 75, 700);
+    const gapColor = gapText === 'LEADER' ? edgeAccent : (isPlayer ? white : 'rgba(244, 247, 250, 0.78)');
+    label(gapText, 474, frac, { size: 16, color: gapColor, align: 'right', span: 75, weight: 700, font: FONT_NUM });
   }
 
   drawDriverRow(f.drivers[0], 0.19);
-  drawDriverRow(f.drivers[1], 0.54);
+  drawDriverRow(f.drivers[1], 0.53);
 
-  // Faixa 3: ERS + 10 blocos segmentados + % + selo de modo (OVERTAKE / HOTLAP / MEDIUM)
-  label('ERS', 172, 0.85, 14, ersColor, 'left', 45, 700);
-
-  const ERS_BLOCKS = 10;
-  const activeErs = Math.round((clamp(f.ers, 0, 100) / 100) * ERS_BLOCKS);
-  for (let i = 0; i < ERS_BLOCKS; i++) {
-    const bx = 216 + i * 16.5;
-    ctx.save();
-    ctx.translate(bx, rowY(bx, 0.85));
-    ctx.rotate(angle(bx));
-    drawRoundRect(ctx, -6.5, -6, 13, 12, 1.5);
-    ctx.fillStyle = i < activeErs ? ersColor : '#252936';
-    ctx.fill();
-    ctx.restore();
-  }
-
+  // Faixa 3: ERS em barra continua ambar + % + selo de modo vazado
+  label('ERS', 174, 0.85, { size: 10, color: muted, span: 40, weight: 700, spacing: 1.8 });
   const ersModeInfo = f.ersMode === 3
-    ? { txt: 'OVERTAKE', bg: ersColor, fg: '#0D0E14' }
+    ? { txt: 'OVERTAKE', color: ersColor }
     : f.ersMode === 2
-      ? { txt: 'HOTLAP', bg: '#00D2BE', fg: '#0D0E14' }
+      ? { txt: 'HOTLAP', color: '#00E5FF' }
       : f.ersMode === 1
-        ? { txt: 'MEDIUM', bg: 'rgba(255,255,255,0.14)', fg: white }
+        ? { txt: 'MEDIUM', color: '#C9D4E2' }
         : null;
+  const ersEnd = ersModeInfo ? 372 : 424;
+  curveBar(212, ersEnd, 0.85, f.ers / 100, ersColor, 5);
 
   if (ersModeInfo) {
-    label(`${Math.round(f.ers)}%`, 416, 0.85, 14, white, 'right', 45, 700);
-    const pillX = 453;
+    label(`${Math.round(f.ers)}%`, 414, 0.85, { size: 14, color: white, align: 'right', span: 40, weight: 700, font: FONT_NUM });
+    const pillX = 452;
     ctx.save();
     ctx.translate(pillX, rowY(pillX, 0.85));
-    ctx.rotate(chordAngle(422, 484, 0.85));
-    drawRoundRect(ctx, -31, -9, 62, 18, 2.5);
-    ctx.fillStyle = ersModeInfo.bg;
+    ctx.rotate(chordAngle(420, 484, 0.85));
+    drawRoundRect(ctx, -32, -9, 64, 18, 9);
+    ctx.fillStyle = hexToRgba(ersModeInfo.color, 0.14);
     ctx.fill();
-    ctx.font = '700 10px "Titillium Web", "Segoe UI", sans-serif';
-    ctx.fillStyle = ersModeInfo.fg;
+    ctx.strokeStyle = hexToRgba(ersModeInfo.color, 0.85);
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.font = `700 9px ${FONT_UI}`;
+    ctx.letterSpacing = '1.2px';
+    ctx.fillStyle = ersModeInfo.color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(ersModeInfo.txt, 0, 0.5);
+    ctx.fillText(ersModeInfo.txt, 0.6, 0.5);
+    ctx.letterSpacing = '0px';
     ctx.restore();
   } else {
-    label(`${Math.round(f.ers)}%`, 474, 0.85, 15, white, 'right', 55, 700);
+    label(`${Math.round(f.ers)}%`, 474, 0.85, { size: 15, color: white, align: 'right', span: 45, weight: 700, font: FONT_NUM });
   }
 
   // ---------------------------------------------------------------------------
-  // 3. CÚPULA CENTRAL — DRS + SHIFT LIGHTS 15 LEDS + VELOCIDADE 264 KM/H
+  // 3. CUPULA CENTRAL — DRS + ARCO DE RPM FLUIDO + VELOCIDADE
   // ---------------------------------------------------------------------------
   const cx = 600;
-
-  // Pílula DRS no topo da cúpula
   const drsOn = f.drs === 'ON';
   const drsReady = f.drs === 'READY';
-  ctx.save();
-  drawRoundRect(ctx, 556, 62, 88, 26, 13);
-  ctx.fillStyle = drsOn ? 'rgba(0, 230, 77, 0.16)' : drsReady ? 'rgba(255, 214, 0, 0.12)' : '#1A1D26';
-  ctx.fill();
-  ctx.lineWidth = 1.8;
-  ctx.strokeStyle = drsOn ? thrColor : drsReady ? ersColor : 'rgba(255, 255, 255, 0.20)';
-  ctx.stroke();
+  const drsColor = drsOn ? thrColor : drsReady ? ersColor : null;
 
-  ctx.font = '700 13px "Titillium Web", "Segoe UI", sans-serif';
+  ctx.save();
+  drawRoundRect(ctx, cx - 34, 63, 68, 20, 10);
+  ctx.fillStyle = drsColor ? hexToRgba(drsColor, 0.16) : 'rgba(255, 255, 255, 0.05)';
+  if (drsColor) glowOn(drsColor, 10, 0.55);
+  ctx.fill();
+  glowOff();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = drsColor ? drsColor : 'rgba(255, 255, 255, 0.16)';
+  ctx.stroke();
+  ctx.font = `700 11px ${FONT_UI}`;
+  ctx.letterSpacing = '2px';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = drsOn ? thrColor : drsReady ? ersColor : muted;
-  ctx.fillText('DRS', cx, 75.5);
+  ctx.fillStyle = drsColor || muted;
+  ctx.fillText('DRS', cx + 1, 73.5);
+  ctx.letterSpacing = '0px';
   ctx.restore();
 
-  // Régua horizontal levemente arqueada de 15 LEDs (Verde -> Âmbar/Vermelho -> Azul F1)
-  const SHIFT_LEDS = 15;
+  // Arco continuo de RPM (gradiente ciano -> esmeralda -> vermelho -> violeta)
+  const ARC_W = 98;
+  const arcPt = norm => [cx + norm * ARC_W, 116 + norm * norm * 12];
   const rpmRatio = clamp((f.rpm - 4500) / Math.max(1, f.maxRpm - 4500), 0, 1);
-  const litLeds = Math.round(rpmRatio * SHIFT_LEDS);
+  const shiftFlash = rpmRatio >= 0.965 && Math.floor(now / 90) % 2 === 0;
 
-  for (let i = 0; i < SHIFT_LEDS; i++) {
-    const norm = (i / (SHIFT_LEDS - 1)) * 2 - 1; // -1 a +1
-    const lx = cx + norm * 88;
-    const ly = 116 + (norm * norm) * 11;
-    const lRot = norm * 0.16;
-
-    let ledColor = '#252936'; // Slot físico desligado sempre visível
-    if (i < litLeds) {
-      if (i < 5) ledColor = thrColor;             // Verde
-      else if (i < 8) ledColor = '#FFB800';       // Âmbar
-      else if (i < 11) ledColor = brkColor;       // Vermelho
-      else ledColor = '#1E90FF';                  // Azul Shift Limit F1
+  const arcPath = (fromN, toN) => {
+    ctx.beginPath();
+    const [sx, sy] = arcPt(fromN);
+    ctx.moveTo(sx, sy);
+    for (let n = fromN + 0.04; n < toN; n += 0.04) {
+      const [px, py] = arcPt(n);
+      ctx.lineTo(px, py);
     }
+    const [ex, ey] = arcPt(toN);
+    ctx.lineTo(ex, ey);
+  };
 
-    ctx.save();
-    ctx.translate(lx, ly);
-    ctx.rotate(lRot);
-    drawRoundRect(ctx, -4, -7.5, 8, 15, 3);
-    ctx.fillStyle = ledColor;
-    ctx.fill();
-    ctx.restore();
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 7;
+  arcPath(-1, 1);
+  ctx.strokeStyle = track;
+  ctx.stroke();
+
+  // Marcas de escala finas acima do arco
+  for (let i = 0; i <= 10; i++) {
+    const n = (i / 10) * 2 - 1;
+    const [tx, ty] = arcPt(n);
+    ctx.beginPath();
+    ctx.moveTo(tx, ty - 8);
+    ctx.lineTo(tx, ty - (i % 5 === 0 ? 12 : 10));
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
   }
 
-  // Velocidade principal nítida padrão F1 TV Broadcast
+  if (rpmRatio > 0.005) {
+    ctx.lineWidth = 7;
+    arcPath(-1, -1 + rpmRatio * 2);
+    let stroke;
+    if (shiftFlash) {
+      stroke = '#B04DFF';
+    } else {
+      stroke = ctx.createLinearGradient(cx - ARC_W, 0, cx + ARC_W, 0);
+      RPM_GRADIENT.forEach(([o, c]) => stroke.addColorStop(o, c));
+    }
+    ctx.strokeStyle = stroke;
+    const tipColor = shiftFlash ? '#B04DFF'
+      : rpmRatio > 0.75 ? '#FF1E3C' : rpmRatio > 0.45 ? '#00E676' : '#00E5FF';
+    glowOn(tipColor, shiftFlash ? 18 : 10, shiftFlash ? 0.9 : 0.6);
+    ctx.stroke();
+    glowOff();
+  }
+  ctx.restore();
+
+  // Velocidade em destaque com brilho suave
   ctx.save();
-  ctx.font = '700 54px "Titillium Web", "Segoe UI", sans-serif';
+  ctx.font = `700 60px ${FONT_NUM}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = white;
+  glowOn(white, 14, 0.18);
   ctx.fillText(String(f.speed), cx, 168);
+  glowOff();
 
-  ctx.font = '600 12px "Titillium Web", "Segoe UI", sans-serif';
-  ctx.fillStyle = '#B0BAC9';
-  ctx.fillText('KM/H', cx, 203);
+  ctx.font = `600 10px ${FONT_UI}`;
+  ctx.letterSpacing = '3.5px';
+  ctx.fillStyle = muted;
+  ctx.fillText('KM/H', cx + 2, 204);
+  ctx.letterSpacing = '0px';
 
-  // Rodapé do pod central: Composto Pirelli (S/M/H/I/W) + LAP atual/total
+  // Linha de vidro separando o rodape
+  const sep = ctx.createLinearGradient(cx - 52, 0, cx + 52, 0);
+  sep.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  sep.addColorStop(0.5, 'rgba(255, 255, 255, 0.20)');
+  sep.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = sep;
+  ctx.fillRect(cx - 52, 220, 104, 1);
+
+  // Rodape: anel do composto Pirelli + volta
   const tyreMap = {
-    16: { letter: 'S', color: '#FF2A2A' },
+    16: { letter: 'S', color: '#FF3B3B' },
     17: { letter: 'M', color: '#FFD600' },
     18: { letter: 'H', color: '#F4F7FA' },
-    7:  { letter: 'I', color: '#00E64D' },
-    8:  { letter: 'W', color: '#1E90FF' },
+    7:  { letter: 'I', color: '#2EE86F' },
+    8:  { letter: 'W', color: '#2E9BFF' },
   };
   const tyre = tyreMap[f.tyreCompound] || tyreMap[16];
   const lapText = f.currentLap > 0
@@ -453,83 +576,69 @@ function drawHUD(f, cfg) {
     : 'LAP --';
 
   const footerY = 240;
-  // Anel circular Pirelli
   ctx.beginPath();
-  ctx.arc(cx - 38, footerY, 8.5, 0, Math.PI * 2);
+  ctx.arc(cx - 36, footerY, 8, 0, Math.PI * 2);
   ctx.strokeStyle = tyre.color;
-  ctx.lineWidth = 2.0;
+  ctx.lineWidth = 1.8;
+  glowOn(tyre.color, 6, 0.6);
   ctx.stroke();
+  glowOff();
 
-  ctx.font = '700 10px "Titillium Web", "Segoe UI", sans-serif';
+  ctx.font = `700 9px ${FONT_UI}`;
   ctx.fillStyle = white;
   ctx.textAlign = 'center';
-  ctx.fillText(tyre.letter, cx - 38, footerY + 0.5);
+  ctx.fillText(tyre.letter, cx - 36, footerY + 0.5);
 
-  ctx.font = '700 12px "Titillium Web", "Segoe UI", sans-serif';
-  ctx.fillStyle = '#D5DEE8';
+  ctx.font = `600 11px ${FONT_UI}`;
+  ctx.letterSpacing = '1.2px';
+  ctx.fillStyle = 'rgba(226, 234, 244, 0.86)';
   ctx.textAlign = 'left';
-  ctx.fillText(lapText, cx - 23, footerY + 0.5);
+  ctx.fillText(lapText, cx - 22, footerY + 0.5);
+  ctx.letterSpacing = '0px';
   ctx.restore();
 
   // ---------------------------------------------------------------------------
-  // 4. ASA DIREITA — THROTTLE / BRAKE SEGMENTADOS + MARCHAS F1 TV
+  // 4. ASA DIREITA — MICRO-BARRAS THROTTLE / BRAKE + MARCHAS MINIMALISTAS
   // ---------------------------------------------------------------------------
-  const PEDAL_BLOCKS = 18;
+  label('THROTTLE', 726, 0.19, { size: 10, color: muted, span: 75, weight: 700, spacing: 1.8 });
+  curveBar(812, 972, 0.19, f.throttle / 100, thrColor, 6);
+  label(`${Math.round(f.throttle)}%`, 1028, 0.19, {
+    size: 15, color: f.throttle > 0 ? thrColor : faint, align: 'right', span: 48, weight: 700, font: FONT_NUM
+  });
 
-  // Faixa 1: THROTTLE + 18 blocos verdes + %
-  label('THROTTLE', 726, 0.19, 13, white, 'left', 75, 700);
-  const activeThr = Math.round((clamp(f.throttle, 0, 100) / 100) * PEDAL_BLOCKS);
-  for (let i = 0; i < PEDAL_BLOCKS; i++) {
-    const bx = 812 + i * 9;
-    ctx.save();
-    ctx.translate(bx, rowY(bx, 0.19));
-    ctx.rotate(angle(bx));
-    drawRoundRect(ctx, -3, -7.5, 6, 15, 1);
-    ctx.fillStyle = i < activeThr ? thrColor : '#252936';
-    ctx.fill();
-    ctx.restore();
-  }
-  label(`${Math.round(f.throttle)}%`, 1028, 0.19, 14, activeThr > 0 ? thrColor : muted, 'right', 48, 700);
+  label('BRAKE', 726, 0.53, { size: 10, color: muted, span: 60, weight: 700, spacing: 1.8 });
+  curveBar(812, 972, 0.53, f.brake / 100, brkColor, 6);
+  label(`${Math.round(f.brake)}%`, 1028, 0.53, {
+    size: 15, color: f.brake > 0 ? brkColor : faint, align: 'right', span: 48, weight: 700, font: FONT_NUM
+  });
 
-  // Faixa 2: BRAKE + 18 blocos vermelhos + %
-  label('BRAKE', 726, 0.54, 13, white, 'left', 65, 700);
-  const activeBrk = Math.round((clamp(f.brake, 0, 100) / 100) * PEDAL_BLOCKS);
-  for (let i = 0; i < PEDAL_BLOCKS; i++) {
-    const bx = 812 + i * 9;
-    ctx.save();
-    ctx.translate(bx, rowY(bx, 0.54));
-    ctx.rotate(angle(bx));
-    drawRoundRect(ctx, -3, -7.5, 6, 15, 1);
-    ctx.fillStyle = i < activeBrk ? brkColor : 'rgba(92, 26, 32, 0.42)';
-    ctx.fill();
-    ctx.restore();
-  }
-  label(`${Math.round(f.brake)}%`, 1028, 0.54, 14, activeBrk > 0 ? brkColor : '#C85A64', 'right', 48, 700);
-
-  // Faixa 3: Régua de Marchas R N 1 2 3 4 5 6 7 8 com caixa sólida F1 TV na marcha ativa
   const gears = ['R', 'N', '1', '2', '3', '4', '5', '6', '7', '8'];
+  const activeIdx = gears.indexOf(f.gear);
   gears.forEach((g, i) => {
     const gx = 728 + i * 30;
-    const isAct = g === f.gear;
+    const isAct = i === activeIdx;
+    const near = Math.abs(i - activeIdx) === 1;
     ctx.save();
     ctx.translate(gx, rowY(gx, 0.85));
     ctx.rotate(angle(gx));
     if (isAct) {
-      drawRoundRect(ctx, -11.5, -12.5, 23, 25, 2.5);
+      drawRoundRect(ctx, -13, -12, 26, 24, 12);
       ctx.fillStyle = gearActiveBg;
+      glowOn(gearActiveBg, 12, 0.7);
       ctx.fill();
+      glowOff();
     }
-    ctx.font = `700 17px "Titillium Web", "Segoe UI", sans-serif`;
+    ctx.font = isAct ? `700 16px ${FONT_UI}` : `600 14px ${FONT_UI}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isAct ? '#0D0E14' : white;
+    ctx.fillStyle = isAct ? '#0A0D14' : near ? 'rgba(244, 247, 250, 0.62)' : faint;
     ctx.fillText(g, 0, 0.5);
     ctx.restore();
   });
 
   // Temperaturas dos pneus opcionais
   if (cfg.showTyres && f.tyres) {
-    ctx.font = '700 11px "Titillium Web", sans-serif';
+    ctx.font = `600 11px ${FONT_UI}`;
     ctx.fillStyle = muted;
     ctx.textAlign = 'center';
     ctx.fillText(`FL ${f.tyres.fl}°   FR ${f.tyres.fr}°   RL ${f.tyres.rl}°   RR ${f.tyres.rr}°`, cx, 292);

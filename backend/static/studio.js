@@ -1,13 +1,14 @@
 const $ = id => document.getElementById(id);
 
 const defaults = {
-  panelBg:'#12131A', borderColor:'#E10600', textColor:'#F4F7FA', opacity:92, scale:100,
-  gearColor:'#FFFFFF', accentColor:'#E10600', primaryColor:'#FFFFFF',
-  secondaryColor:'#12131A', ersColor:'#FFD600', throttleColor:'#00E64D',
-  brakeColor:'#FF1E2D', showTyres:false, showHaloBar:false, theme:'f1-tv-official'
+  panelBg:'#0B0F16', borderColor:'#00E5FF', textColor:'#F4F7FA', opacity:90, scale:100,
+  gearColor:'#FFFFFF', accentColor:'#00E5FF', primaryColor:'#FFFFFF',
+  secondaryColor:'#0B0F16', ersColor:'#FFB547', throttleColor:'#3DFFB0',
+  brakeColor:'#FF5A5F', showTyres:false, showHaloBar:false, theme:'spatial-glass'
 };
 
 const presets = {
+  spatial: { panelBg: '#0B0F16', borderColor: '#00E5FF', textColor: '#F4F7FA', opacity: 90, gearColor: '#FFFFFF', accentColor: '#00E5FF', ersColor: '#FFB547', throttleColor: '#3DFFB0', brakeColor: '#FF5A5F' },
   f1tv: { panelBg: '#12131A', borderColor: '#E10600', textColor: '#F4F7FA', opacity: 92, gearColor: '#FFFFFF', accentColor: '#E10600', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
   mercedes: { panelBg: '#0E1318', borderColor: '#00D2BE', textColor: '#F4F7FA', opacity: 90, gearColor: '#00F5D4', accentColor: '#00D2BE', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
   ferrari: { panelBg: '#160B0D', borderColor: '#E10600', textColor: '#F4F7FA', opacity: 92, gearColor: '#FFD600', accentColor: '#E10600', ersColor: '#FFD600', throttleColor: '#00E64D', brakeColor: '#FF1E2D' },
@@ -140,6 +141,10 @@ function sendManualHarness() {
       engineRPM: rpm,
       maxRPM: 13500,
       ersStoreEnergy: 3400000,
+      ersDeployMode: 3,
+      visualTyreCompound: 16,
+      currentLap: 14,
+      totalLaps: 53,
       drs: spd > 250 ? 1 : 0,
       tyresSurfaceTemperature: [90, 91, 92, 92]
     }
