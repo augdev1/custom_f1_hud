@@ -432,7 +432,8 @@ async def start_mock_simulator():
     if mock_simulator_task and not mock_simulator_task.done():
         return {"status": "running"}
     from .protocol.mock_producer import run_producer_async
-    mock_simulator_task = asyncio.create_task(run_producer_async(port=UDP_PORT))
+    cb = udp_protocol_instance.datagram_received if udp_protocol_instance else None
+    mock_simulator_task = asyncio.create_task(run_producer_async(port=UDP_PORT, on_packet=cb))
     return {"status": "started"}
 
 

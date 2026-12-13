@@ -327,38 +327,49 @@ async def run_producer_async(
     port: int = 20777,
     frequency_hz: float = 60.0,
     duration_seconds: Optional[float] = None,
+    on_packet=None,
 ):
-    """Async runner used directly inside asyncio test harnesses."""
-    loop = asyncio.get_running_loop()
-    transport, _ = await loop.create_datagram_endpoint(
-        lambda: asyncio.DatagramProtocol(),
-        remote_addr=(host, port),
-    )
+    """Async runner used directly inside asyncio test harnesses and the Studio simulator."""
+    transport = None
+    if on_packet is None:
+        loop = asyncio.get_running_loop()
+        transport, _ = await loop.create_datagram_endpoint(
+            lambda: asyncio.DatagramProtocol(),
+            remote_addr=(host, port),
+        )
     sim = MockTelemetrySimulator(host, port)
     dt = 1.0 / frequency_hz
     start_time = time.perf_counter()
     sent_count = 0
+    addr = (host, port)
+
+    def emit(payload: bytes):
+        if on_packet is not None:
+            on_packet(payload, addr)
+        elif transport is not None:
+            transport.sendto(payload)
 
     try:
         while duration_seconds is None or (time.perf_counter() - start_time) < duration_seconds:
             t0 = time.perf_counter()
             telem_bytes, status_bytes = sim.generate_packets(dt)
-            transport.sendto(telem_bytes)
+            emit(telem_bytes)
             if sent_count % 3 == 0:
-                transport.sendto(status_bytes)
+                emit(status_bytes)
             if sent_count % 6 == 0:
                 part_bytes, lap_bytes, sess_bytes = sim.generate_leaderboard_packets()
                 if sent_count % 120 == 0:
-                    transport.sendto(part_bytes)
-                    transport.sendto(sess_bytes)
-                transport.sendto(lap_bytes)
+                    emit(part_bytes)
+                    emit(sess_bytes)
+                emit(lap_bytes)
             sent_count += 1
             
             t1 = time.perf_counter()
             sleep_t = max(0.0, dt - (t1 - t0))
             await asyncio.sleep(sleep_t)
     finally:
-        transport.close()
+        if transport is not None:
+            transport.close()
 
 
 if __name__ == "__main__":
