@@ -361,9 +361,9 @@ BACKEND_BASE_URL = os.getenv("HUD_BACKEND_URL", f"http://{BACKEND_HOST}:{BACKEND
 
 def ensure_backend_running():
     """
-    Verifies if the telemetry backend is running on localhost:8000.
+    Verifies if the telemetry backend is running on BACKEND_BASE_URL.
     If not running, automatically spawns backend.server as a silent background process on Windows,
-    binding both UDP 20777 and WebSocket 8000 without requiring Docker.
+    binding both the configured UDP port and HTTP/WebSocket port locally.
     """
     import urllib.request
     health_url = f"{BACKEND_BASE_URL}/health"

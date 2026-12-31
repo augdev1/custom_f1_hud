@@ -1,9 +1,10 @@
-r"""Real localhost UDP -> parser -> WebSocket harness. No Docker, no game needed.
+r"""Real localhost UDP -> parser -> WebSocket harness. No game needed.
 Run from repo: .venv\Scripts\python.exe -m scripts.harness_live
 Refuses to inject while another sender is active. Leaves backend running.
 """
 import asyncio
 import json
+import os
 import socket
 import time
 import urllib.request
@@ -12,7 +13,8 @@ from pathlib import Path
 import websockets
 from backend.protocol.mock_producer import MockTelemetrySimulator
 
-BASE = "http://127.0.0.1:8765"
+BASE = os.getenv("HUD_BACKEND_URL", "http://127.0.0.1:8765")
+EXPECTED_UDP_PORT = int(os.getenv("F1_UDP_PORT", "20778"))
 
 def health():
     with urllib.request.urlopen(BASE + "/health", timeout=3) as response:
@@ -20,13 +22,15 @@ def health():
 
 async def run():
     initial = health()
-    assert initial.get("udp_port") == 20777, "Not the F1 backend"
+    udp_port = initial.get("udp_port")
+    assert udp_port == EXPECTED_UDP_PORT, f"Unexpected UDP port: {udp_port} (expected {EXPECTED_UDP_PORT})"
     assert not initial["game_connected"], "Another UDP source is active; stop simulation/game first"
     frames = []
     latencies = []
     simulator = MockTelemetrySimulator()
     start = time.perf_counter()
-    async with websockets.connect("ws://127.0.0.1:8765/ws/telemetry") as ws:
+    ws_url = BASE.replace("http://", "ws://", 1).replace("https://", "wss://", 1) + "/ws/telemetry"
+    async with websockets.connect(ws_url) as ws:
         greeting = json.loads(await ws.recv())
         assert greeting["type"] == "config_update"
         async def receive():
@@ -42,8 +46,8 @@ async def run():
             with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as sender:
                 for i in range(1200):
                     telemetry,status = simulator.generate_packets(1/60)
-                    sender.sendto(status,("127.0.0.1",20777))
-                    sender.sendto(telemetry,("127.0.0.1",20777))
+                    sender.sendto(status,("127.0.0.1",udp_port))
+                    sender.sendto(telemetry,("127.0.0.1",udp_port))
                     await asyncio.sleep(max(0,start+(i+1)/60-time.perf_counter()))
             await asyncio.sleep(.3)
         finally:
