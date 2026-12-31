@@ -45,15 +45,15 @@ function drawRoundRect(c, x, y, width, height, radius) {
   c.closePath();
 }
 
-// Configuracoes padrao Spatial Glass (100% personalizaveis pelo Studio)
+// Configuracoes padrao Stealth AR Minimal (100% personalizaveis pelo Studio)
 let currentCfg = {
   scale: 100,
-  opacity: 90,
+  opacity: 82,
   accentColor: '#00E5FF',
   borderColor: '#00E5FF',
   textColor: '#F4F7FA',
   panelBg: '#0B0F16',
-  gearColor: '#FFFFFF',
+  gearColor: '#00E5FF',
   ersColor: '#FFB547',
   throttleColor: '#3DFFB0',
   brakeColor: '#FF5A5F',
@@ -173,23 +173,23 @@ function drawHUD(f, cfg) {
   ctx.translate(-600, -240);
   document.body.classList.toggle('embedded', location.search.includes('embedded=1'));
 
-  // Geometria parabolica calibrada para abracar o Halo sem vazar sobre os pneus
-  const top = x => 110 + 0.00060 * (x - 600) ** 2;
-  const angle = x => Math.atan(0.00120 * (x - 600));
-  const wingH = x => 140 - 22 * Math.pow(clamp((Math.abs(x - 600) - 180) / 275, 0, 1), 1.5);
+  // Geometria Stealth AR Minimal: fita ultrafina colada no arco do Halo (maxima visao de pista)
+  const top = x => 150 + 0.00058 * (x - 600) ** 2;
+  const angle = x => Math.atan(0.00116 * (x - 600));
+  const wingH = x => 96 - 14 * Math.pow(clamp((Math.abs(x - 600) - 180) / 275, 0, 1), 1.5);
   const rowY = (x, frac) => top(x) + wingH(x) * frac;
 
-  const opacity = clamp(cfg.opacity ?? 92, 0, 100) / 100;
+  const opacity = clamp(cfg.opacity ?? 82, 0, 100) / 100;
   const panelColor = cfg.panelBg || '#0B0F16';
   const edgeAccent = cfg.borderColor || cfg.accentColor || '#00E5FF';
   const white = cfg.textColor || '#F4F7FA';
-  const muted = 'rgba(176, 190, 208, 0.72)';
+  const muted = 'rgba(182, 196, 214, 0.72)';
   const faint = 'rgba(244, 247, 250, 0.34)';
-  const track = 'rgba(255, 255, 255, 0.075)';
+  const track = 'rgba(255, 255, 255, 0.08)';
   const thrColor = cfg.throttleColor || '#3DFFB0';
   const brkColor = cfg.brakeColor || '#FF5A5F';
   const ersColor = cfg.ersColor || '#FFB547';
-  const gearActiveBg = cfg.gearColor || '#FFFFFF';
+  const gearActiveBg = cfg.gearColor || '#00E5FF';
   const now = performance.now();
 
   const glowOn = (color, blur = 8, alpha = 0.65) => {
@@ -202,94 +202,74 @@ function drawHUD(f, cfg) {
   };
 
   // ---------------------------------------------------------------------------
-  // 1. CHASSI (mesma silhueta do Halo para manter o recorte da janela)
+  // 1. CHASSI STEALTH AR MINIMAL (fita baixa e fluida colada no arco do Halo)
   // ---------------------------------------------------------------------------
   const chassis = new Path2D();
-  chassis.moveTo(148, top(148) + 14);
-  chassis.lineTo(162, top(162));
-  for (let x = 170; x <= 490; x += 10) chassis.lineTo(x, top(x));
-  chassis.bezierCurveTo(528, top(490) - 2, 534, 52, 564, 52);
-  chassis.lineTo(636, 52);
-  chassis.bezierCurveTo(666, 52, 672, top(710) - 2, 710, top(710));
-  for (let x = 720; x <= 1030; x += 10) chassis.lineTo(x, top(x));
-  chassis.lineTo(1038, top(1038));
-  chassis.lineTo(1052, top(1052) + 14);
-  chassis.lineTo(1056, top(1056) + wingH(1056) - 10);
-  chassis.lineTo(1046, top(1046) + wingH(1046));
-  for (let x = 1036; x >= 690; x -= 10) chassis.lineTo(x, top(x) + wingH(x));
-  chassis.lineTo(662, 256);
-  chassis.lineTo(644, 268);
-  chassis.lineTo(556, 268);
-  chassis.lineTo(538, 256);
-  chassis.lineTo(510, top(510) + wingH(510));
-  for (let x = 500; x >= 164; x -= 10) chassis.lineTo(x, top(x) + wingH(x));
-  chassis.lineTo(154, top(154) + wingH(154));
-  chassis.lineTo(144, top(144) + wingH(144) - 10);
+  chassis.moveTo(154, top(154) + 10);
+  chassis.lineTo(166, top(166));
+  for (let x = 174; x <= 496; x += 10) chassis.lineTo(x, top(x));
+  // Cupula baixa e discreta para o DRS
+  chassis.bezierCurveTo(534, top(496) - 2, 540, 104, 568, 104);
+  chassis.lineTo(632, 104);
+  chassis.bezierCurveTo(660, 104, 666, top(704) - 2, 704, top(704));
+  for (let x = 714; x <= 1026; x += 10) chassis.lineTo(x, top(x));
+  chassis.lineTo(1034, top(1034));
+  chassis.lineTo(1046, top(1046) + 10);
+  chassis.lineTo(1050, top(1050) + wingH(1050) - 8);
+  chassis.lineTo(1040, top(1040) + wingH(1040));
+  for (let x = 1030; x >= 688; x -= 10) chassis.lineTo(x, top(x) + wingH(x));
+  // Base central baixa e suave acompanhando o Halo
+  chassis.quadraticCurveTo(600, 260, 512, top(512) + wingH(512));
+  for (let x = 502; x >= 170; x -= 10) chassis.lineTo(x, top(x) + wingH(x));
+  chassis.lineTo(160, top(160) + wingH(160));
+  chassis.lineTo(150, top(150) + wingH(150) - 8);
   chassis.closePath();
 
   syncWindowRegion(chassis, scale);
 
-  // Corpo de vidro fume obsidiana
-  const bodyGrad = ctx.createLinearGradient(600, 52, 600, 340);
-  bodyGrad.addColorStop(0, hexToRgba(panelColor, clamp(opacity * 0.86, 0, 1)));
-  bodyGrad.addColorStop(0.55, hexToRgba(panelColor, clamp(opacity * 0.94, 0, 1)));
-  bodyGrad.addColorStop(1, hexToRgba(panelColor, opacity));
+  // Vidro fume ultraleve (Stealth AR)
+  const bodyGrad = ctx.createLinearGradient(600, 104, 600, 340);
+  bodyGrad.addColorStop(0, hexToRgba(panelColor, clamp(opacity * 0.72, 0, 1)));
+  bodyGrad.addColorStop(0.55, hexToRgba(panelColor, clamp(opacity * 0.84, 0, 1)));
+  bodyGrad.addColorStop(1, hexToRgba(panelColor, clamp(opacity * 0.90, 0, 1)));
   ctx.fillStyle = bodyGrad;
   ctx.fill(chassis);
 
   ctx.save();
   ctx.clip(chassis);
-
-  // Reflexo especular difuso no terco superior (sensacao de vidro curvo)
-  const sheen = ctx.createLinearGradient(600, 52, 600, 230);
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.085)');
-  sheen.addColorStop(0.35, 'rgba(255, 255, 255, 0.025)');
+  const sheen = ctx.createLinearGradient(600, 104, 600, 210);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.065)');
+  sheen.addColorStop(0.4, 'rgba(255, 255, 255, 0.015)');
   sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = sheen;
   ctx.fill(chassis);
-
-  // Halo de luz ambiente por tras da velocidade
-  const core = ctx.createRadialGradient(600, 170, 8, 600, 170, 150);
-  core.addColorStop(0, hexToRgba(edgeAccent, 0.10));
-  core.addColorStop(1, hexToRgba(edgeAccent, 0));
-  ctx.fillStyle = core;
-  ctx.fillRect(440, 52, 320, 230);
-
-  // Bisel interno: borda luminosa sutil por dentro do vidro
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
-  ctx.lineWidth = 6;
-  ctx.stroke(chassis);
   ctx.restore();
 
-  // Contorno externo titanio de 1px
-  ctx.strokeStyle = 'rgba(214, 226, 240, 0.20)';
+  // Contorno externo ultrafino
+  ctx.strokeStyle = 'rgba(214, 226, 240, 0.22)';
   ctx.lineWidth = 1;
   ctx.stroke(chassis);
 
-  // Filete especular superior: titanio nas pontas -> acento ciano no centro
+  // Filete superior sutil
   ctx.save();
   ctx.beginPath();
-  ctx.moveTo(162, top(162));
-  for (let x = 170; x <= 490; x += 8) ctx.lineTo(x, top(x));
-  ctx.bezierCurveTo(528, top(490) - 2, 534, 52, 564, 52);
-  ctx.lineTo(636, 52);
-  ctx.bezierCurveTo(666, 52, 672, top(710) - 2, 710, top(710));
-  for (let x = 720; x <= 1030; x += 8) ctx.lineTo(x, top(x));
-  ctx.lineTo(1038, top(1038));
-  const edgeGrad = ctx.createLinearGradient(162, 0, 1038, 0);
-  edgeGrad.addColorStop(0.0, 'rgba(230, 238, 248, 0.10)');
-  edgeGrad.addColorStop(0.22, 'rgba(230, 238, 248, 0.70)');
-  edgeGrad.addColorStop(0.42, edgeAccent);
-  edgeGrad.addColorStop(0.58, edgeAccent);
-  edgeGrad.addColorStop(0.78, 'rgba(230, 238, 248, 0.70)');
-  edgeGrad.addColorStop(1.0, 'rgba(230, 238, 248, 0.10)');
+  ctx.moveTo(166, top(166));
+  for (let x = 174; x <= 496; x += 8) ctx.lineTo(x, top(x));
+  ctx.bezierCurveTo(534, top(496) - 2, 540, 104, 568, 104);
+  ctx.lineTo(632, 104);
+  ctx.bezierCurveTo(660, 104, 666, top(704) - 2, 704, top(704));
+  for (let x = 714; x <= 1026; x += 8) ctx.lineTo(x, top(x));
+  ctx.lineTo(1034, top(1034));
+  const edgeGrad = ctx.createLinearGradient(166, 0, 1034, 0);
+  edgeGrad.addColorStop(0.0, 'rgba(230, 238, 248, 0.12)');
+  edgeGrad.addColorStop(0.28, 'rgba(230, 238, 248, 0.55)');
+  edgeGrad.addColorStop(0.45, edgeAccent);
+  edgeGrad.addColorStop(0.55, edgeAccent);
+  edgeGrad.addColorStop(0.72, 'rgba(230, 238, 248, 0.55)');
+  edgeGrad.addColorStop(1.0, 'rgba(230, 238, 248, 0.12)');
   ctx.strokeStyle = edgeGrad;
-  ctx.lineWidth = 1.4;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  glowOn(edgeAccent, 7, 0.55);
+  ctx.lineWidth = 1.2;
   ctx.stroke();
-  glowOff();
   ctx.restore();
 
   // ---------------------------------------------------------------------------
@@ -364,7 +344,7 @@ function drawHUD(f, cfg) {
   hairline(714, 1030, 0.70);
 
   // ---------------------------------------------------------------------------
-  // 2. ASA ESQUERDA — POSICOES / DELTAS FLUTUANTES + ERS SLIMLINE
+  // 2. ASA ESQUERDA — PILOTOS MINIMALISTAS + ERS SLIMLINE
   // ---------------------------------------------------------------------------
   function drawDriverRow(driver, frac) {
     const posText = driver?.pos || 'P-';
@@ -372,92 +352,45 @@ function drawHUD(f, cfg) {
     const driverName = (driver?.name || '---').slice(0, 11);
     const gapText = driver?.gap || '';
     const isPlayer = Boolean(driver?.isPlayer);
-    const baseX = 174;
+    const baseX = 180;
 
     ctx.save();
     ctx.translate(baseX, rowY(baseX, frac));
-    ctx.rotate(chordAngle(baseX, baseX + 145, frac));
+    ctx.rotate(chordAngle(baseX, baseX + 140, frac));
 
-    // Pilula de posicao: vazada para rivais, preenchida para o jogador
-    drawRoundRect(ctx, 0, -10.5, 34, 21, 10.5);
-    if (isPlayer) {
-      ctx.fillStyle = white;
-      glowOn(white, 8, 0.35);
-      ctx.fill();
-      glowOff();
-    } else {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(244, 247, 250, 0.38)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
-    ctx.font = `700 12px ${FONT_UI}`;
-    ctx.textAlign = 'center';
+    ctx.font = `700 13px ${FONT_UI}`;
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isPlayer ? '#0A0D14' : white;
-    ctx.fillText(posText, 17, 0.5);
+    ctx.fillStyle = isPlayer ? white : muted;
+    ctx.fillText(posText, 0, 0.5);
 
-    // Barra fina na cor da equipe com brilho
-    drawRoundRect(ctx, 42, -9, 3, 18, 1.5);
+    // Barra fina vertical na cor da equipe
+    drawRoundRect(ctx, 25, -7, 2.5, 14, 1.2);
     ctx.fillStyle = teamHex;
-    glowOn(teamHex, 6, 0.8);
+    glowOn(teamHex, 5, 0.75);
     ctx.fill();
     glowOff();
 
-    ctx.font = `600 16px ${FONT_UI}`;
-    ctx.letterSpacing = '0.6px';
-    ctx.textAlign = 'left';
+    ctx.font = `600 14px ${FONT_UI}`;
+    ctx.letterSpacing = '0.5px';
     ctx.fillStyle = white;
-    ctx.fillText(driverName, 53, 0.5);
+    ctx.fillText(driverName, 34, 0.5);
     ctx.letterSpacing = '0px';
     ctx.restore();
 
-    const gapColor = gapText === 'LEADER' ? edgeAccent : (isPlayer ? white : 'rgba(244, 247, 250, 0.78)');
-    label(gapText, 474, frac, { size: 16, color: gapColor, align: 'right', span: 75, weight: 700, font: FONT_NUM });
+    const gapColor = gapText === 'LEADER' ? edgeAccent : (isPlayer ? white : 'rgba(244, 247, 250, 0.75)');
+    label(gapText, 474, frac, { size: 13.5, color: gapColor, align: 'right', span: 70, weight: 700, font: FONT_NUM });
   }
 
-  drawDriverRow(f.drivers[0], 0.19);
-  drawDriverRow(f.drivers[1], 0.53);
+  drawDriverRow(f.drivers[0], 0.23);
+  drawDriverRow(f.drivers[1], 0.55);
 
-  // Faixa 3: ERS em barra continua ambar + % + selo de modo vazado
-  label('ERS', 174, 0.85, { size: 10, color: muted, span: 40, weight: 700, spacing: 1.8 });
-  const ersModeInfo = f.ersMode === 3
-    ? { txt: 'OVERTAKE', color: ersColor }
-    : f.ersMode === 2
-      ? { txt: 'HOTLAP', color: '#00E5FF' }
-      : f.ersMode === 1
-        ? { txt: 'MEDIUM', color: '#C9D4E2' }
-        : null;
-  const ersEnd = ersModeInfo ? 372 : 424;
-  curveBar(212, ersEnd, 0.85, f.ers / 100, ersColor, 5);
-
-  if (ersModeInfo) {
-    label(`${Math.round(f.ers)}%`, 414, 0.85, { size: 14, color: white, align: 'right', span: 40, weight: 700, font: FONT_NUM });
-    const pillX = 452;
-    ctx.save();
-    ctx.translate(pillX, rowY(pillX, 0.85));
-    ctx.rotate(chordAngle(420, 484, 0.85));
-    drawRoundRect(ctx, -32, -9, 64, 18, 9);
-    ctx.fillStyle = hexToRgba(ersModeInfo.color, 0.14);
-    ctx.fill();
-    ctx.strokeStyle = hexToRgba(ersModeInfo.color, 0.85);
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.font = `700 9px ${FONT_UI}`;
-    ctx.letterSpacing = '1.2px';
-    ctx.fillStyle = ersModeInfo.color;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(ersModeInfo.txt, 0.6, 0.5);
-    ctx.letterSpacing = '0px';
-    ctx.restore();
-  } else {
-    label(`${Math.round(f.ers)}%`, 474, 0.85, { size: 15, color: white, align: 'right', span: 45, weight: 700, font: FONT_NUM });
-  }
+  // Faixa 3: ERS 78% + barra fina ambar acompanhando o arco inferior
+  label(`ERS ${Math.round(f.ers)}%`, 180, 0.85, { size: 11, color: ersColor, span: 65, weight: 700, spacing: 0.8, font: FONT_NUM });
+  curveBar(256, 474, 0.85, f.ers / 100, ersColor, 3.8);
 
   // ---------------------------------------------------------------------------
-  // 3. CUPULA CENTRAL — DRS + ARCO DE RPM FLUIDO + VELOCIDADE
+  // 3. CUPULA CENTRAL COMPACTA — DRS + BARRA RPM ULTRAFINA + 264 + (S) 14/53
   // ---------------------------------------------------------------------------
   const cx = 600;
   const drsOn = f.drs === 'ON';
@@ -465,26 +398,26 @@ function drawHUD(f, cfg) {
   const drsColor = drsOn ? thrColor : drsReady ? ersColor : null;
 
   ctx.save();
-  drawRoundRect(ctx, cx - 34, 63, 68, 20, 10);
+  drawRoundRect(ctx, cx - 29, 113, 58, 17, 8.5);
   ctx.fillStyle = drsColor ? hexToRgba(drsColor, 0.16) : 'rgba(255, 255, 255, 0.05)';
-  if (drsColor) glowOn(drsColor, 10, 0.55);
+  if (drsColor) glowOn(drsColor, 8, 0.5);
   ctx.fill();
   glowOff();
   ctx.lineWidth = 1;
-  ctx.strokeStyle = drsColor ? drsColor : 'rgba(255, 255, 255, 0.16)';
+  ctx.strokeStyle = drsColor ? drsColor : 'rgba(255, 255, 255, 0.18)';
   ctx.stroke();
-  ctx.font = `700 11px ${FONT_UI}`;
-  ctx.letterSpacing = '2px';
+  ctx.font = `700 10px ${FONT_UI}`;
+  ctx.letterSpacing = '1.8px';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = drsColor || muted;
-  ctx.fillText('DRS', cx + 1, 73.5);
+  ctx.fillText('DRS', cx + 0.8, 122);
   ctx.letterSpacing = '0px';
   ctx.restore();
 
-  // Arco continuo de RPM (gradiente ciano -> esmeralda -> vermelho -> violeta)
-  const ARC_W = 98;
-  const arcPt = norm => [cx + norm * ARC_W, 116 + norm * norm * 12];
+  // Arco ultrafino de RPM (ciano -> esmeralda -> vermelho)
+  const ARC_W = 94;
+  const arcPt = norm => [cx + norm * ARC_W, 144 + norm * norm * 9];
   const rpmRatio = clamp((f.rpm - 4500) / Math.max(1, f.maxRpm - 4500), 0, 1);
   const shiftFlash = rpmRatio >= 0.965 && Math.floor(now / 90) % 2 === 0;
 
@@ -502,25 +435,13 @@ function drawHUD(f, cfg) {
 
   ctx.save();
   ctx.lineCap = 'round';
-  ctx.lineWidth = 7;
+  ctx.lineWidth = 4.5;
   arcPath(-1, 1);
   ctx.strokeStyle = track;
   ctx.stroke();
 
-  // Marcas de escala finas acima do arco
-  for (let i = 0; i <= 10; i++) {
-    const n = (i / 10) * 2 - 1;
-    const [tx, ty] = arcPt(n);
-    ctx.beginPath();
-    ctx.moveTo(tx, ty - 8);
-    ctx.lineTo(tx, ty - (i % 5 === 0 ? 12 : 10));
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-  }
-
   if (rpmRatio > 0.005) {
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 4.5;
     arcPath(-1, -1 + rpmRatio * 2);
     let stroke;
     if (shiftFlash) {
@@ -532,37 +453,29 @@ function drawHUD(f, cfg) {
     ctx.strokeStyle = stroke;
     const tipColor = shiftFlash ? '#B04DFF'
       : rpmRatio > 0.75 ? '#FF1E3C' : rpmRatio > 0.45 ? '#00E676' : '#00E5FF';
-    glowOn(tipColor, shiftFlash ? 18 : 10, shiftFlash ? 0.9 : 0.6);
+    glowOn(tipColor, shiftFlash ? 14 : 8, shiftFlash ? 0.85 : 0.55);
     ctx.stroke();
     glowOff();
   }
   ctx.restore();
 
-  // Velocidade em destaque com brilho suave
+  // Velocidade flutuante central compacta
   ctx.save();
-  ctx.font = `700 60px ${FONT_NUM}`;
+  ctx.font = `700 44px ${FONT_NUM}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = white;
-  glowOn(white, 14, 0.18);
-  ctx.fillText(String(f.speed), cx, 168);
+  glowOn(white, 10, 0.16);
+  ctx.fillText(String(f.speed), cx, 182);
   glowOff();
 
-  ctx.font = `600 10px ${FONT_UI}`;
-  ctx.letterSpacing = '3.5px';
+  ctx.font = `600 9px ${FONT_UI}`;
+  ctx.letterSpacing = '3px';
   ctx.fillStyle = muted;
-  ctx.fillText('KM/H', cx + 2, 204);
+  ctx.fillText('KM/H', cx + 1.5, 206);
   ctx.letterSpacing = '0px';
 
-  // Linha de vidro separando o rodape
-  const sep = ctx.createLinearGradient(cx - 52, 0, cx + 52, 0);
-  sep.addColorStop(0, 'rgba(255, 255, 255, 0)');
-  sep.addColorStop(0.5, 'rgba(255, 255, 255, 0.20)');
-  sep.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = sep;
-  ctx.fillRect(cx - 52, 220, 104, 1);
-
-  // Rodape: anel do composto Pirelli + volta
+  // Rodape minimalista: (S) 14/53
   const tyreMap = {
     16: { letter: 'S', color: '#FF3B3B' },
     17: { letter: 'M', color: '#FFD600' },
@@ -572,66 +485,69 @@ function drawHUD(f, cfg) {
   };
   const tyre = tyreMap[f.tyreCompound] || tyreMap[16];
   const lapText = f.currentLap > 0
-    ? (f.totalLaps > 0 ? `LAP ${f.currentLap}/${f.totalLaps}` : `LAP ${f.currentLap}`)
-    : 'LAP --';
+    ? (f.totalLaps > 0 ? `${f.currentLap}/${f.totalLaps}` : `L${f.currentLap}`)
+    : '--/--';
 
-  const footerY = 240;
+  const footerY = 230;
   ctx.beginPath();
-  ctx.arc(cx - 36, footerY, 8, 0, Math.PI * 2);
+  ctx.arc(cx - 22, footerY, 7, 0, Math.PI * 2);
   ctx.strokeStyle = tyre.color;
-  ctx.lineWidth = 1.8;
-  glowOn(tyre.color, 6, 0.6);
+  ctx.lineWidth = 1.6;
+  glowOn(tyre.color, 5, 0.55);
   ctx.stroke();
   glowOff();
 
-  ctx.font = `700 9px ${FONT_UI}`;
+  ctx.font = `700 8.5px ${FONT_UI}`;
   ctx.fillStyle = white;
   ctx.textAlign = 'center';
-  ctx.fillText(tyre.letter, cx - 36, footerY + 0.5);
+  ctx.fillText(tyre.letter, cx - 22, footerY + 0.5);
 
-  ctx.font = `600 11px ${FONT_UI}`;
-  ctx.letterSpacing = '1.2px';
-  ctx.fillStyle = 'rgba(226, 234, 244, 0.86)';
+  ctx.font = `600 11px ${FONT_NUM}`;
+  ctx.letterSpacing = '0.8px';
+  ctx.fillStyle = 'rgba(226, 234, 244, 0.88)';
   ctx.textAlign = 'left';
-  ctx.fillText(lapText, cx - 22, footerY + 0.5);
+  ctx.fillText(lapText, cx - 10, footerY + 0.5);
   ctx.letterSpacing = '0px';
   ctx.restore();
 
   // ---------------------------------------------------------------------------
-  // 4. ASA DIREITA — MICRO-BARRAS THROTTLE / BRAKE + MARCHAS MINIMALISTAS
+  // 4. ASA DIREITA — BARRAS FINAS THROTTLE / BRAKE + MARCHAS MINIMALISTAS
   // ---------------------------------------------------------------------------
-  label('THROTTLE', 726, 0.19, { size: 10, color: muted, span: 75, weight: 700, spacing: 1.8 });
-  curveBar(812, 972, 0.19, f.throttle / 100, thrColor, 6);
-  label(`${Math.round(f.throttle)}%`, 1028, 0.19, {
-    size: 15, color: f.throttle > 0 ? thrColor : faint, align: 'right', span: 48, weight: 700, font: FONT_NUM
+  label('THROTTLE', 724, 0.23, { size: 9.5, color: muted, span: 70, weight: 700, spacing: 1.5 });
+  curveBar(804, 974, 0.23, f.throttle / 100, thrColor, 4.5);
+  label(`${Math.round(f.throttle)}%`, 1022, 0.23, {
+    size: 13.5, color: f.throttle > 0 ? thrColor : faint, align: 'right', span: 44, weight: 700, font: FONT_NUM
   });
 
-  label('BRAKE', 726, 0.53, { size: 10, color: muted, span: 60, weight: 700, spacing: 1.8 });
-  curveBar(812, 972, 0.53, f.brake / 100, brkColor, 6);
-  label(`${Math.round(f.brake)}%`, 1028, 0.53, {
-    size: 15, color: f.brake > 0 ? brkColor : faint, align: 'right', span: 48, weight: 700, font: FONT_NUM
+  label('BRAKE', 724, 0.55, { size: 9.5, color: muted, span: 55, weight: 700, spacing: 1.5 });
+  curveBar(804, 974, 0.55, f.brake / 100, brkColor, 4.5);
+  label(`${Math.round(f.brake)}%`, 1022, 0.55, {
+    size: 13.5, color: f.brake > 0 ? brkColor : faint, align: 'right', span: 44, weight: 700, font: FONT_NUM
   });
 
-  const gears = ['R', 'N', '1', '2', '3', '4', '5', '6', '7', '8'];
+  const gears = f.gear === 'R'
+    ? ['R', 'N', '1', '2', '3', '4', '5', '6', '7', '8']
+    : ['N', '1', '2', '3', '4', '5', '6', '7', '8'];
   const activeIdx = gears.indexOf(f.gear);
+  const gearStep = gears.length === 10 ? 29 : 32;
   gears.forEach((g, i) => {
-    const gx = 728 + i * 30;
+    const gx = 730 + i * gearStep;
     const isAct = i === activeIdx;
     const near = Math.abs(i - activeIdx) === 1;
     ctx.save();
     ctx.translate(gx, rowY(gx, 0.85));
     ctx.rotate(angle(gx));
     if (isAct) {
-      drawRoundRect(ctx, -13, -12, 26, 24, 12);
+      drawRoundRect(ctx, -10.5, -10.5, 21, 21, 4.5);
       ctx.fillStyle = gearActiveBg;
-      glowOn(gearActiveBg, 12, 0.7);
+      glowOn(gearActiveBg, 10, 0.7);
       ctx.fill();
       glowOff();
     }
-    ctx.font = isAct ? `700 16px ${FONT_UI}` : `600 14px ${FONT_UI}`;
+    ctx.font = `${isAct ? 800 : 600} ${isAct ? 14 : 13}px ${FONT_NUM}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = isAct ? '#0A0D14' : near ? 'rgba(244, 247, 250, 0.62)' : faint;
+    ctx.fillStyle = isAct ? '#070B12' : near ? 'rgba(244, 247, 250, 0.78)' : 'rgba(244, 247, 250, 0.42)';
     ctx.fillText(g, 0, 0.5);
     ctx.restore();
   });
