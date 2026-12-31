@@ -187,3 +187,9 @@ Measured under continuous 60 Hz binary UDP telemetry load:
 - **Desktop Overlay:** `pywebview`, Win32 API (`ctypes`), DWM Transparency & `SetWindowRgn`
 - **Frontend:** Vanilla ES Modules, HTML5 Canvas 2D, CSS3 (zero frontend build step required to run the HUD)
 - **Testing:** `pytest`, `pytest-asyncio`, `httpx`, Node.js `node:test`
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
